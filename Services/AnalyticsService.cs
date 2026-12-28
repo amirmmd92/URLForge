@@ -1,161 +1,183 @@
-using Distributed_URL_Shortener_with_Analytics.Data;
-using Distributed_URL_Shortener_with_Analytics.Models;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
+using URLForge.Data;
+using URLForge.Models.ViewModels;
+using URLForge.Security;
 
-namespace Distributed_URL_Shortener_with_Analytics.Services
+namespace URLForge.Services;
+
+public interface IAnalyticsService
 {
-    // Service for analytics operations
-    public interface IAnalyticsService
-    {
-        Task<AnalyticsViewModel?> GetLinkAnalyticsAsync(int linkId, int userId);
-        Task<List<AnalyticsViewModel>> GetAllUserAnalyticsAsync(int userId);
-    }
-
-    public class AnalyticsService : IAnalyticsService
-    {
-        private readonly ApplicationDbContext _context;
-        private readonly ILogger<AnalyticsService> _logger;
-
-        public AnalyticsService(ApplicationDbContext context, ILogger<AnalyticsService> logger)
-        {
-            _context = context;
-            _logger = logger;
-        }
-
-        // Get analytics for a specific link (only if user owns it)
-        public async Task<AnalyticsViewModel?> GetLinkAnalyticsAsync(int linkId, int userId)
-        {
-            try
-            {
-                var link = await _context.ShortLinks
-                    .Include(s => s.ClickAnalytics)
-                    .FirstOrDefaultAsync(s => s.Id == linkId && s.UserId == userId);
-
-                if (link == null || !link.HasAnalytics)
-                {
-                    return null;
-                }
-
-                var analytics = link.ClickAnalytics.ToList();
-
-                return new AnalyticsViewModel
-                {
-                    LinkId = link.Id,
-                    ShortCode = link.ShortCode,
-                    OriginalUrl = link.OriginalUrl,
-                    TotalClicks = analytics.Count,
-                    UniqueClicks = analytics.Select(a => a.IpAddress).Distinct().Count(),
-                    ClicksByDate = analytics
-                        .GroupBy(a => a.ClickedAt.Date)
-                        .Select(g => new ClicksByDate { Date = g.Key, Count = g.Count() })
-                        .OrderBy(c => c.Date)
-                        .ToList(),
-                    ClicksByCountry = analytics
-                        .Where(a => !string.IsNullOrEmpty(a.Country))
-                        .GroupBy(a => a.Country)
-                        .Select(g => new ClicksByCountry { Country = g.Key!, Count = g.Count() })
-                        .OrderByDescending(c => c.Count)
-                        .ToList(),
-                    RecentClicks = analytics
-                        .OrderByDescending(a => a.ClickedAt)
-                        .Take(50)
-                        .Select(a => new RecentClick
-                        {
-                            IpAddress = a.IpAddress,
-                            UserAgent = a.UserAgent,
-                            Referer = a.Referer,
-                            ClickedAt = a.ClickedAt
-                        })
-                        .ToList()
-                };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting link analytics");
-                return null;
-            }
-        }
-
-        // Get analytics for all user links
-        public async Task<List<AnalyticsViewModel>> GetAllUserAnalyticsAsync(int userId)
-        {
-            try
-            {
-                var links = await _context.ShortLinks
-                    .Include(s => s.ClickAnalytics)
-                    .Where(s => s.UserId == userId && s.HasAnalytics)
-                    .ToListAsync();
-
-                return links.Select(link => new AnalyticsViewModel
-                {
-                    LinkId = link.Id,
-                    ShortCode = link.ShortCode,
-                    OriginalUrl = link.OriginalUrl,
-                    TotalClicks = link.ClickAnalytics.Count,
-                    UniqueClicks = link.ClickAnalytics.Select(a => a.IpAddress).Distinct().Count(),
-                    ClicksByDate = link.ClickAnalytics
-                        .GroupBy(a => a.ClickedAt.Date)
-                        .Select(g => new ClicksByDate { Date = g.Key, Count = g.Count() })
-                        .OrderBy(c => c.Date)
-                        .ToList(),
-                    ClicksByCountry = link.ClickAnalytics
-                        .Where(a => !string.IsNullOrEmpty(a.Country))
-                        .GroupBy(a => a.Country)
-                        .Select(g => new ClicksByCountry { Country = g.Key!, Count = g.Count() })
-                        .OrderByDescending(c => c.Count)
-                        .ToList(),
-                    RecentClicks = link.ClickAnalytics
-                        .OrderByDescending(a => a.ClickedAt)
-                        .Take(10)
-                        .Select(a => new RecentClick
-                        {
-                            IpAddress = a.IpAddress,
-                            UserAgent = a.UserAgent,
-                            Referer = a.Referer,
-                            ClickedAt = a.ClickedAt
-                        })
-                        .ToList()
-                }).ToList();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting all user analytics");
-                return new List<AnalyticsViewModel>();
-            }
-        }
-    }
-
-    // View models for analytics
-    public class AnalyticsViewModel
-    {
-        public int LinkId { get; set; }
-        public string ShortCode { get; set; } = string.Empty;
-        public string OriginalUrl { get; set; } = string.Empty;
-        public int TotalClicks { get; set; }
-        public int UniqueClicks { get; set; }
-        public List<ClicksByDate> ClicksByDate { get; set; } = new();
-        public List<ClicksByCountry> ClicksByCountry { get; set; } = new();
-        public List<RecentClick> RecentClicks { get; set; } = new();
-    }
-
-    public class ClicksByDate
-    {
-        public DateTime Date { get; set; }
-        public int Count { get; set; }
-    }
-
-    public class ClicksByCountry
-    {
-        public string Country { get; set; } = string.Empty;
-        public int Count { get; set; }
-    }
-
-    public class RecentClick
-    {
-        public string? IpAddress { get; set; }
-        public string? UserAgent { get; set; }
-        public string? Referer { get; set; }
-        public DateTime ClickedAt { get; set; }
-    }
+    Task<LinkAnalyticsViewModel?> GetLinkAnalyticsAsync(int linkId, int userId, int days = 14);
+    Task<string?> ExportLinkAnalyticsCsvAsync(int linkId, int userId);
 }
 
+public sealed class AnalyticsService : IAnalyticsService
+{
+    private readonly ApplicationDbContext _context;
+
+    public AnalyticsService(ApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<LinkAnalyticsViewModel?> GetLinkAnalyticsAsync(int linkId, int userId, int days = 14)
+    {
+        days = Math.Clamp(days, 7, 90);
+
+        var link = await _context.ShortLinks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == linkId && s.UserId == userId);
+
+        if (link is null || !link.HasAnalytics)
+        {
+            return null;
+        }
+
+        var clicksQuery = _context.ClickAnalytics
+            .AsNoTracking()
+            .Where(c => c.ShortLinkId == linkId);
+
+        var totalClicks = await clicksQuery.CountAsync();
+        var uniqueVisitors = await clicksQuery.Select(c => c.VisitorHash).Distinct().CountAsync();
+        var since7 = DateTime.UtcNow.AddDays(-7);
+        var clicksLast7 = await clicksQuery.CountAsync(c => c.ClickedAt >= since7);
+
+        var startDate = DateTime.UtcNow.Date.AddDays(-(days - 1));
+        var dailyRows = await clicksQuery
+            .Where(c => c.ClickedAt >= startDate)
+            .GroupBy(c => c.ClickedAt.Date)
+            .Select(g => new { Date = g.Key, Count = g.Count() })
+            .ToListAsync();
+
+        var dailyMap = dailyRows.ToDictionary(r => r.Date, r => r.Count);
+        var clicksByDate = new List<ClicksByDateItem>(days);
+        for (var i = 0; i < days; i++)
+        {
+            var date = startDate.AddDays(i);
+            clicksByDate.Add(new ClicksByDateItem
+            {
+                Date = date,
+                Count = dailyMap.TryGetValue(date, out var count) ? count : 0
+            });
+        }
+
+        var browserRows = await clicksQuery
+            .GroupBy(c => c.Browser ?? "Unknown")
+            .Select(g => new { Label = g.Key, Count = g.Count() })
+            .OrderByDescending(g => g.Count)
+            .Take(6)
+            .ToListAsync();
+
+        var deviceRows = await clicksQuery
+            .GroupBy(c => c.DeviceType ?? "Unknown")
+            .Select(g => new { Label = g.Key, Count = g.Count() })
+            .OrderByDescending(g => g.Count)
+            .Take(6)
+            .ToListAsync();
+
+        var osRows = await clicksQuery
+            .GroupBy(c => c.OperatingSystem ?? "Unknown")
+            .Select(g => new { Label = g.Key, Count = g.Count() })
+            .OrderByDescending(g => g.Count)
+            .Take(6)
+            .ToListAsync();
+
+        var referrerRows = await clicksQuery
+            .GroupBy(c => c.RefererHost ?? "Direct")
+            .Select(g => new { Label = g.Key, Count = g.Count() })
+            .OrderByDescending(g => g.Count)
+            .Take(6)
+            .ToListAsync();
+
+        var recentClicks = await clicksQuery
+            .OrderByDescending(c => c.ClickedAt)
+            .Take(50)
+            .Select(c => new RecentClickItem
+            {
+                ClickedAt = c.ClickedAt,
+                MaskedIp = c.MaskedIp ?? "Unknown",
+                Browser = c.Browser ?? "Unknown",
+                OperatingSystem = c.OperatingSystem ?? "Unknown",
+                DeviceType = c.DeviceType ?? "Unknown",
+                RefererHost = c.RefererHost
+            })
+            .ToListAsync();
+
+        return new LinkAnalyticsViewModel
+        {
+            LinkId = link.Id,
+            ShortCode = link.ShortCode,
+            OriginalUrl = link.OriginalUrl,
+            Title = link.Title,
+            CreatedAt = link.CreatedAt,
+            ExpiresAt = link.ExpiresAt,
+            IsActive = link.IsActive,
+            IsPasswordProtected = link.IsPasswordProtected,
+            TotalClicks = totalClicks,
+            UniqueVisitors = uniqueVisitors,
+            ClicksLast7Days = clicksLast7,
+            TopReferrersCount = referrerRows.Count(r => r.Label != "Direct"),
+            ClicksByDate = clicksByDate,
+            Browsers = ToBreakdown(browserRows.Select(r => (r.Label, r.Count)), totalClicks),
+            Devices = ToBreakdown(deviceRows.Select(r => (r.Label, r.Count)), totalClicks),
+            OperatingSystems = ToBreakdown(osRows.Select(r => (r.Label, r.Count)), totalClicks),
+            Referrers = ToBreakdown(referrerRows.Select(r => (r.Label, r.Count)), totalClicks),
+            RecentClicks = recentClicks
+        };
+    }
+
+    public async Task<string?> ExportLinkAnalyticsCsvAsync(int linkId, int userId)
+    {
+        var link = await _context.ShortLinks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == linkId && s.UserId == userId);
+
+        if (link is null || !link.HasAnalytics)
+        {
+            return null;
+        }
+
+        var rows = await _context.ClickAnalytics
+            .AsNoTracking()
+            .Where(c => c.ShortLinkId == linkId)
+            .OrderByDescending(c => c.ClickedAt)
+            .Take(5000)
+            .Select(c => new
+            {
+                c.ClickedAt,
+                c.MaskedIp,
+                c.Browser,
+                c.OperatingSystem,
+                c.DeviceType,
+                c.RefererHost
+            })
+            .ToListAsync();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("ClickedAtUtc,MaskedIp,Browser,OperatingSystem,DeviceType,ReferrerHost");
+
+        foreach (var row in rows)
+        {
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.ClickedAt.ToString("O"))).Append(',');
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.MaskedIp ?? "Unknown")).Append(',');
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.Browser ?? "Unknown")).Append(',');
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.OperatingSystem ?? "Unknown")).Append(',');
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.DeviceType ?? "Unknown")).Append(',');
+            sb.Append(UrlSafetyValidator.SanitizeCsvCell(row.RefererHost ?? "Direct"));
+            sb.AppendLine();
+        }
+
+        return sb.ToString();
+    }
+
+    private static List<BreakdownItem> ToBreakdown(IEnumerable<(string Label, int Count)> rows, int total)
+    {
+        return rows.Select(r => new BreakdownItem
+        {
+            Label = r.Label,
+            Count = r.Count,
+            Percentage = total > 0 ? Math.Round(r.Count * 100.0 / total, 1) : 0
+        }).ToList();
+    }
+}

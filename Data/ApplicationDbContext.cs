@@ -1,52 +1,81 @@
-using Distributed_URL_Shortener_with_Analytics.Models;
 using Microsoft.EntityFrameworkCore;
+using URLForge.Models;
 
-namespace Distributed_URL_Shortener_with_Analytics.Data
+namespace URLForge.Data;
+
+public class ApplicationDbContext : DbContext
 {
-    // Database context for the application
-    public class ApplicationDbContext : DbContext
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-            : base(options)
+    }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<ShortLink> ShortLinks => Set<ShortLink>();
+    public DbSet<ClickAnalytics> ClickAnalytics => Set<ClickAnalytics>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
+    public DbSet<SecurityAuditLog> SecurityAuditLogs => Set<SecurityAuditLog>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>(entity =>
         {
-        }
+            entity.HasIndex(u => u.NormalizedUsername).IsUnique();
+            entity.HasIndex(u => u.NormalizedEmail).IsUnique();
+        });
 
-        public DbSet<User> Users { get; set; }
-        public DbSet<ShortLink> ShortLinks { get; set; }
-        public DbSet<ClickAnalytics> ClickAnalytics { get; set; }
-        public DbSet<ApiKey> ApiKeys { get; set; }
-        public DbSet<AppSettings> AppSettings { get; set; }
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        modelBuilder.Entity<ShortLink>(entity =>
         {
-            base.OnModelCreating(modelBuilder);
+            entity.HasIndex(s => s.ShortCode).IsUnique();
+            entity.HasIndex(s => s.UserId);
+            entity.HasIndex(s => new { s.UserId, s.CreatedAt });
 
-            // Configure indexes for better performance
-            modelBuilder.Entity<ShortLink>()
-                .HasIndex(s => s.ShortCode)
-                .IsUnique();
+            entity.HasOne(s => s.User)
+                .WithMany(u => u.ShortLinks)
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
 
-            modelBuilder.Entity<ShortLink>()
-                .HasIndex(s => s.UserId);
+        modelBuilder.Entity<ClickAnalytics>(entity =>
+        {
+            entity.HasIndex(c => new { c.ShortLinkId, c.ClickedAt });
+            entity.HasIndex(c => new { c.ShortLinkId, c.VisitorHash });
 
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Username)
-                .IsUnique();
+            entity.HasOne(c => c.ShortLink)
+                .WithMany(s => s.ClickAnalytics)
+                .HasForeignKey(c => c.ShortLinkId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Email)
-                .IsUnique();
+        modelBuilder.Entity<ApiKey>(entity =>
+        {
+            entity.HasIndex(a => a.KeyPrefix).IsUnique();
+            entity.HasIndex(a => a.KeyHash).IsUnique();
+            entity.HasIndex(a => a.UserId);
 
-            modelBuilder.Entity<ApiKey>()
-                .HasIndex(a => a.Key)
-                .IsUnique();
+            entity.HasOne(a => a.User)
+                .WithMany(u => u.ApiKeys)
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
-            modelBuilder.Entity<ClickAnalytics>()
-                .HasIndex(c => c.ShortLinkId);
+        modelBuilder.Entity<AppSettings>(entity =>
+        {
+            entity.HasIndex(a => a.Key).IsUnique();
+        });
 
-            modelBuilder.Entity<ClickAnalytics>()
-                .HasIndex(c => c.ClickedAt);
-        }
+        modelBuilder.Entity<SecurityAuditLog>(entity =>
+        {
+            entity.HasIndex(l => l.CreatedAt);
+            entity.HasIndex(l => l.UserId);
+
+            entity.HasOne(l => l.User)
+                .WithMany()
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
     }
 }
-

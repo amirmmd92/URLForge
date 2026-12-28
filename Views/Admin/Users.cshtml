@@ -1,104 +1,118 @@
-@model List<Distributed_URL_Shortener_with_Analytics.Models.User>
+@model List<URLForge.Models.ViewModels.AdminUserSummary>
 @{
-    ViewData["Title"] = "Users Management";
+    ViewData["Title"] = "Admin · Users";
     ViewBag.IsAdmin = true;
+    var currentUserId = (ViewBag.CurrentUserId as int?) ?? 0;
+    var searchQuery = ViewBag.SearchQuery as string;
 }
 
-<div class="row">
-    <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-body">
-                <h2 class="card-title"><i class="bi bi-people"></i> Users Management</h2>
-                <p class="text-muted">Manage users and their permissions</p>
-            </div>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Username</th>
-                        <th>Email</th>
-                        <th>Links Count</th>
-                        <th>Is Admin</th>
-                        <th>Created</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var user in Model)
-                    {
-                        <tr>
-                            <td>@user.Id</td>
-                            <td>@user.Username</td>
-                            <td>@user.Email</td>
-                            <td><span class="badge bg-primary">@user.ShortLinks.Count</span></td>
-                            <td>
-                                @if (user.IsAdmin)
-                                {
-                                    <span class="badge bg-danger">Admin</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-secondary">User</span>
-                                }
-                            </td>
-                            <td>@user.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                            <td>
-                                <button class="btn btn-sm btn-warning" onclick="toggleAdmin(@user.Id, @user.IsAdmin.ToString().ToLower())">
-                                    <i class="bi bi-shield-check"></i> @(user.IsAdmin ? "Remove Admin" : "Make Admin")
-                                </button>
-                                <button class="btn btn-sm btn-danger" onclick="deleteUser(@user.Id)">
-                                    <i class="bi bi-trash"></i> Delete
-                                </button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+<section class="shell section-pad">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Users</h1>
+      <p class="page-lead">Review account activity, lockouts, and administrator role assignments.</p>
     </div>
-</div>
+  </div>
 
-@section Scripts {
-    <script>
-        function toggleAdmin(userId, isAdmin) {
-            const action = isAdmin ? 'remove admin status from' : 'grant admin status to';
-            if (!confirm(`Are you sure you want to ${action} this user?`)) {
-                return;
+  <nav class="tab-bar" aria-label="Admin sections">
+    <a href="/admin" class="tab-link">Overview</a>
+    <a href="/admin/users" class="tab-link is-active">Users</a>
+    <a href="/admin/links" class="tab-link">Links</a>
+  </nav>
+
+  <div class="toolbar">
+    <form method="get" action="/admin/users" class="search-form" role="search">
+      <input type="search" name="q" value="@searchQuery" class="input" placeholder="Search username or email" aria-label="Search users" />
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      @if (!string.IsNullOrWhiteSpace(searchQuery))
+      {
+        <a href="/admin/users" class="btn btn-ghost btn-sm">Clear</a>
+      }
+    </form>
+    <span class="text-small text-muted mono">@Model.Count account(s)</span>
+  </div>
+
+  <div class="sheet">
+    @if (Model.Any())
+    {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role / State</th>
+              <th>Links</th>
+              <th>API Keys</th>
+              <th>Created</th>
+              <th>Last Login</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var user in Model)
+            {
+              var isSelf = user.Id == currentUserId;
+              <tr>
+                <td>
+                  <div class="dest-title mono">@user.Username @(isSelf ? "(you)" : "")</div>
+                  <div class="text-small text-muted">@user.Email</div>
+                </td>
+                <td>
+                  <div class="badge-row">
+                    @if (user.IsAdmin)
+                    {
+                      <span class="badge badge-danger">Admin</span>
+                    }
+                    else
+                    {
+                      <span class="badge badge-neutral">Member</span>
+                    }
+                    @if (user.IsLockedOut)
+                    {
+                      <span class="badge badge-warning">Locked</span>
+                    }
+                  </div>
+                </td>
+                <td class="mono">@user.LinkCount</td>
+                <td class="mono">@user.ActiveApiKeyCount</td>
+                <td class="mono text-small text-muted">@user.CreatedAt.ToString("yyyy-MM-dd")</td>
+                <td class="mono text-small text-muted">@(user.LastLoginAt?.ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+                <td class="col-actions">
+                  @if (isSelf)
+                  {
+                    <span class="text-small text-muted">Current session</span>
+                  }
+                  else
+                  {
+                    <div class="cell-actions">
+                      <button type="button"
+                              class="btn btn-secondary btn-xs"
+                              data-action="admin-toggle-role"
+                              data-id="@user.Id"
+                              data-is-admin="@(user.IsAdmin ? "true" : "false")">
+                        @(user.IsAdmin ? "Revoke admin" : "Make admin")
+                      </button>
+                      <button type="button"
+                              class="btn btn-danger-outline btn-xs"
+                              data-action="admin-delete-user"
+                              data-id="@user.Id">
+                        Delete
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
             }
-            
-            fetch(`/admin/users/${userId}/toggle-admin`, {
-                method: 'POST'
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Failed to update admin status: ' + (data.error || 'Unknown error'));
-                }
-            });
-        }
-
-        function deleteUser(userId) {
-            if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-                return;
-            }
-            
-            fetch(`/admin/users/${userId}/delete`, {
-                method: 'POST'
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Failed to delete user: ' + (data.error || 'Unknown error'));
-                }
-            });
-        }
-    </script>
-}
-
+          </tbody>
+        </table>
+      </div>
+    }
+    else
+    {
+      <div class="empty-state">
+        <h2 class="empty-title">No users match your search</h2>
+        <p class="empty-desc">Clear the filter to list all accounts.</p>
+      </div>
+    }
+  </div>
+</section>

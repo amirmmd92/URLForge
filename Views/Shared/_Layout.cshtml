@@ -1,99 +1,130 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isAdmin = (ViewBag.IsAdmin as bool?) ?? User.IsInRole("Admin");
+    var currentPath = Context.Request.Path.Value ?? "/";
+    var pageTitle = ViewData["Title"] as string;
+    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? "URLForge" : $"{pageTitle} · URLForge";
+
+    string NavClass(string prefix, bool exact = false)
+    {
+        var active = exact
+            ? string.Equals(currentPath, prefix, StringComparison.OrdinalIgnoreCase)
+            : currentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return active ? "nav-link is-active" : "nav-link";
+    }
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - URL Shortener</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="request-verification-token" content="@csrfTokens.RequestToken" />
+  <meta name="color-scheme" content="light" />
+  <title>@fullTitle</title>
+  <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+  <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-light mb-4">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="/">
-                <i class="bi bi-link-45deg"></i> URL Shortener
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="/">Home</a>
-                    </li>
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        // Check if user is admin (we'll set this in ViewBag from controllers)
-                        var isAdmin = ViewBag.IsAdmin as bool? ?? false;
-                        
-                        <li class="nav-item">
-                            <a class="nav-link" href="/Home/Dashboard">Dashboard</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="/Home/ApiKeys">API Keys</a>
-                        </li>
-                        if (isAdmin)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" href="/admin">Admin</a>
-                            </li>
-                        }
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle"></i> @User.Identity.Name
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                <li>
-                                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                        <button type="submit" class="dropdown-item">
-                                            <i class="bi bi-box-arrow-right"></i> Logout
-                                        </button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <a class="nav-link" href="/Account/Login">
-                                <i class="bi bi-box-arrow-in-right"></i> Login
-                            </a>
-                        </li>
-                    }
-                </ul>
-            </div>
-        </div>
-    </nav>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
 
-    <div class="container">
-        <main role="main">
-            @RenderBody()
-        </main>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="URLForge home">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#141413"/>
+          <path d="M13.5 19.5L18.5 12.5" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M11 21H8.5C6.567 21 5 19.433 5 17.5C5 15.567 6.567 14 8.5 14H11" stroke="#F6F6F4" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M21 11H23.5C25.433 11 27 12.567 27 14.5C27 16.433 25.433 18 23.5 18H21" stroke="#F6F6F4" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">URLForge</span>
+      </a>
+
+      <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav" aria-label="Toggle navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+        </svg>
+      </button>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="Primary navigation">
+        <div class="nav-links">
+          <a class="@NavClass("/", exact: true)" href="/">Shorten</a>
+          @if (isAuthenticated)
+          {
+            <a class="@NavClass("/Home/Dashboard")" href="/Home/Dashboard">Links</a>
+            <a class="@NavClass("/Home/ApiKeys")" href="/Home/ApiKeys">API Keys</a>
+            <a class="@NavClass("/Account/Security")" href="/Account/Security">Security</a>
+            if (isAdmin)
+            {
+              <a class="@NavClass("/admin")" href="/admin">Admin</a>
+            }
+          }
+        </div>
+
+        <div class="nav-actions">
+          @if (isAuthenticated)
+          {
+            <span class="user-chip" title="Signed in account">@User.Identity?.Name</span>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="inline-form">
+              @Html.AntiForgeryToken()
+              <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
+            </form>
+          }
+          else
+          {
+            <a class="btn btn-ghost btn-sm" href="/Account/Login">Sign in</a>
+            <a class="btn btn-primary btn-sm" href="/Account/Register">Create account</a>
+          }
+        </div>
+      </nav>
     </div>
+  </header>
 
-    <footer class="mt-5">
-        <div class="container">
-            <div class="row">
-                <div class="col-md-6 text-center text-md-start">
-                    <p class="mb-0 text-muted">
-                        &copy; @DateTime.Now.Year URL Shortener. All rights reserved.
-                    </p>
-                </div>
-                <div class="col-md-6 text-center text-md-end">
-                    <p class="mb-0">
-                        <a href="https://github.com/amirmmd92" target="_blank" class="text-decoration-none">
-                            <i class="bi bi-github"></i> Created by amirmmd92
-                        </a>
-                    </p>
-                </div>
-            </div>
+  <main id="main-content" class="site-main" role="main">
+    @if (TempData["Notice"] is string notice && !string.IsNullOrWhiteSpace(notice))
+    {
+      <div class="shell notice-wrapper">
+        <div class="banner banner-success" role="status">
+          <span>@notice</span>
+          <button type="button" class="banner-close" data-dismiss-banner aria-label="Dismiss message">×</button>
         </div>
-    </footer>
+      </div>
+    }
+    @RenderBody()
+  </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div class="footer-meta">
+        <span class="brand-name-muted">URLForge</span>
+        <span class="footer-sep" aria-hidden="true">/</span>
+        <span>Security-hardened ASP.NET Core 9 URL shortener</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/amirmmd92/URLForge" target="_blank" rel="noopener noreferrer">Source</a>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>&copy; @DateTime.UtcNow.Year amirmmd92</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="confirmDialog" class="dialog" aria-labelledby="confirmDialogTitle">
+    <div class="dialog-panel">
+      <h2 id="confirmDialogTitle" class="dialog-title">Confirm action</h2>
+      <p id="confirmDialogMessage" class="dialog-body">Are you sure you want to continue?</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmAcceptBtn">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="~/js/app.js" asp-append-version="true" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
-

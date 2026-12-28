@@ -1,62 +1,115 @@
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Create account";
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-5">
-        <div class="card">
-            <div class="card-body p-5">
-                <h2 class="card-title text-center mb-4">
-                    <i class="bi bi-person-plus"></i> Create Account
-                </h2>
-                <p class="text-center text-muted mb-4">
-                    Sign up to access advanced features and analytics
-                </p>
+<section class="shell section-pad">
+  <div class="auth-grid">
+    <div class="auth-sheet">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>New Account</span>
+      </div>
+      <h1 class="page-title">Create your account</h1>
+      <p class="page-lead">Unlock link analytics, expiration policies, passphrase gates, and API keys.</p>
 
-                @if (ViewBag.Error != null)
-                {
-                    <div class="alert alert-danger">
-                        <i class="bi bi-exclamation-triangle"></i> @ViewBag.Error
-                    </div>
-                }
-
-                <form asp-controller="Account" asp-action="Register" method="post">
-                    @Html.AntiForgeryToken()
-                    
-                    <div class="mb-3">
-                        <label for="username" class="form-label">Username</label>
-                        <input type="text" class="form-control" id="username" name="username" required autofocus>
-                        <small class="form-text text-muted">Choose a unique username</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="password" class="form-label">Password</label>
-                        <input type="password" class="form-control" id="password" name="password" required>
-                        <small class="form-text text-muted">Minimum 6 characters</small>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="confirmPassword" class="form-label">Confirm Password</label>
-                        <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required>
-                    </div>
-                    
-                    <button type="submit" class="btn btn-primary btn-lg w-100">
-                        <i class="bi bi-person-plus"></i> Register
-                    </button>
-                </form>
-
-                <div class="mt-4 text-center">
-                    <p class="text-muted">
-                        Already have an account? <a href="/Account/Login">Login here</a>
-                    </p>
-                </div>
-            </div>
+      @if (ViewBag.Error is string error && !string.IsNullOrWhiteSpace(error))
+      {
+        <div class="banner banner-danger mt-2" role="alert">
+          <span>@error</span>
         </div>
-    </div>
-</div>
+      }
 
+      <form asp-controller="Account" asp-action="Register" method="post" class="auth-form">
+        @Html.AntiForgeryToken()
+
+        <div class="field-group">
+          <label for="username" class="field-label">Username</label>
+          <input type="text"
+                 id="username"
+                 name="username"
+                 value="@ViewBag.Username"
+                 class="input mono"
+                 minlength="3"
+                 maxlength="32"
+                 autocomplete="username"
+                 required
+                 autofocus />
+          <span class="field-hint">3–32 characters: letters, numbers, dots, hyphens, underscores.</span>
+        </div>
+
+        <div class="field-group">
+          <label for="email" class="field-label">Email address</label>
+          <input type="email"
+                 id="email"
+                 name="email"
+                 value="@ViewBag.Email"
+                 class="input"
+                 autocomplete="email"
+                 required />
+        </div>
+
+        <div class="field-group">
+          <label for="password" class="field-label">Password</label>
+          <div class="password-wrap">
+            <input type="password"
+                   id="password"
+                   name="password"
+                   class="input"
+                   minlength="10"
+                   maxlength="128"
+                   autocomplete="new-password"
+                   data-password-policy
+                   required />
+            <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Show password">Show</button>
+          </div>
+          <ul class="policy-list" aria-live="polite">
+            <li id="rule-length" class="policy-item">At least 10 characters (max 128)</li>
+            <li id="rule-classes" class="policy-item">3 of 4: uppercase, lowercase, number, symbol — or a 16+ char passphrase</li>
+          </ul>
+        </div>
+
+        <div class="field-group">
+          <label for="confirmPassword" class="field-label">Confirm password</label>
+          <div class="password-wrap">
+            <input type="password"
+                   id="confirmPassword"
+                   name="confirmPassword"
+                   class="input"
+                   minlength="10"
+                   maxlength="128"
+                   autocomplete="new-password"
+                   required />
+            <button type="button" class="password-toggle" data-toggle-password="confirmPassword" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full">Create account</button>
+      </form>
+
+      <div class="auth-footer">
+        Already registered? <a href="/Account/Login">Sign in</a>
+      </div>
+    </div>
+
+    <aside class="auth-aside">
+      <div class="spec-ledger">
+        <div class="spec-ledger-head">
+          <span>Account Bootstrap</span>
+          <span class="spec-status">Atomic</span>
+        </div>
+        <ul class="spec-list">
+          <li class="spec-item">
+            <span class="spec-name">First user setup</span>
+            <span class="spec-val">Admin</span>
+            <span class="spec-desc">On a fresh database with auto-admin enabled, only the first user (under a serializable transaction) becomes administrator.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Credential storage</span>
+            <span class="spec-val">310k</span>
+            <span class="spec-desc">Passwords are hashed via PBKDF2-HMAC-SHA512 with unique CSPRNG salts.</span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>

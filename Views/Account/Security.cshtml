@@ -1,0 +1,128 @@
+@model URLForge.Models.User
+@{
+    ViewData["Title"] = "Security";
+}
+
+<section class="shell section-pad">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Account Security</h1>
+      <p class="page-lead">Rotate your password, inspect account status, or revoke all active browser sessions immediately.</p>
+    </div>
+  </div>
+
+  <div class="security-grid">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div>
+          <h2 class="section-heading">Change password</h2>
+          <p class="section-sub">Updating your password rotates your security stamp and signs out all other sessions.</p>
+        </div>
+      </div>
+      <div class="sheet-body">
+        @if (ViewBag.Error is string error && !string.IsNullOrWhiteSpace(error))
+        {
+          <div class="banner banner-danger" role="alert">
+            <span>@error</span>
+          </div>
+        }
+        @if (ViewBag.Success is string success && !string.IsNullOrWhiteSpace(success))
+        {
+          <div class="banner banner-success" role="status">
+            <span>@success</span>
+          </div>
+        }
+
+        <form asp-controller="Account" asp-action="ChangePassword" method="post" class="auth-form">
+          @Html.AntiForgeryToken()
+
+          <div class="field-group">
+            <label for="currentPassword" class="field-label">Current password</label>
+            <div class="password-wrap">
+              <input type="password" id="currentPassword" name="currentPassword" class="input" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" data-toggle-password="currentPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="newPassword" class="field-label">New password</label>
+            <div class="password-wrap">
+              <input type="password" id="newPassword" name="newPassword" class="input" minlength="10" maxlength="128" autocomplete="new-password" data-password-policy required />
+              <button type="button" class="password-toggle" data-toggle-password="newPassword" aria-label="Show password">Show</button>
+            </div>
+            <ul class="policy-list" aria-live="polite">
+              <li id="rule-length" class="policy-item">At least 10 characters (max 128)</li>
+              <li id="rule-classes" class="policy-item">3 of 4 character classes or 16+ char passphrase</li>
+            </ul>
+          </div>
+
+          <div class="field-group">
+            <label for="confirmPassword" class="field-label">Confirm new password</label>
+            <div class="password-wrap">
+              <input type="password" id="confirmPassword" name="confirmPassword" class="input" minlength="10" maxlength="128" autocomplete="new-password" required />
+              <button type="button" class="password-toggle" data-toggle-password="confirmPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <div>
+            <button type="submit" class="btn btn-primary btn-sm">Update password</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div>
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 class="section-heading">Account overview</h2>
+        </div>
+        <div class="sheet-body">
+          <dl class="kv-list">
+            <div class="kv-row">
+              <dt class="kv-key">Username</dt>
+              <dd class="kv-val mono">@Model.Username</dd>
+            </div>
+            <div class="kv-row">
+              <dt class="kv-key">Email</dt>
+              <dd class="kv-val">@Model.Email</dd>
+            </div>
+            <div class="kv-row">
+              <dt class="kv-key">Role</dt>
+              <dd class="kv-val">
+                @if (Model.IsAdmin)
+                {
+                  <span class="badge badge-danger">Admin</span>
+                }
+                else
+                {
+                  <span class="badge badge-neutral">Member</span>
+                }
+              </dd>
+            </div>
+            <div class="kv-row">
+              <dt class="kv-key">Created</dt>
+              <dd class="kv-val mono">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC</dd>
+            </div>
+            <div class="kv-row">
+              <dt class="kv-key">Last sign in</dt>
+              <dd class="kv-val mono">@(Model.LastLoginAt.HasValue ? $"{Model.LastLoginAt.Value:yyyy-MM-dd HH:mm} UTC" : "—")</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 class="section-heading">Active sessions</h2>
+        </div>
+        <div class="sheet-body">
+          <p class="text-small text-muted">Invalidate every authentication cookie issued for this account across all devices and browsers.</p>
+          <form asp-controller="Account" asp-action="SignOutAllSessions" method="post" class="mt-2">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-danger-outline btn-sm">Sign out all sessions</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

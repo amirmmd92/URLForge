@@ -1,204 +1,172 @@
-# Distributed URL Shortener with Analytics
+# URLForge
 
-A secure ASP.NET Core URL shortener application with analytics, API access, and admin panel.
+A security-hardened ASP.NET Core 9 URL shortener featuring custom slugs, link expiration, passphrase gates, hashed API keys, privacy-first analytics, and an audited admin panel — built with a zero-CDN, zero-inline-script UI.
+
+![URLForge Home](screenshots/home.png)
 
 ## Screenshots
-<table>
-<tr>
-    <td><img src="screenshots/home.png" alt="Home Page" width="130" style="border-radius:8px;margin:4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'"/></td>
-    <td><img src="screenshots/admin.png" alt="Admin Panel" width="130" style="border-radius:8px;margin:4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'"/></td>
-    <td><img src="screenshots/analytics.png" alt="Analytics" width="130" style="border-radius:8px;margin:4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'"/></td>
-</tr>
-<tr>
-    <td colspan="2"><img src="screenshots/dashboard.png" alt="Dashboard" width="270" style="border-radius:8px;margin:4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'"/></td>
-    <td><img src="screenshots/api.png" alt="API Management" width="130" style="border-radius:8px;margin:4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'"/></td>
-</tr>
-</table>
 
+| My Links Dashboard | Link Analytics |
+| --- | --- |
+| ![Dashboard](screenshots/dashboard.png) | ![Analytics](screenshots/analytics.png) |
 
-## Features
+| API Keys & REST Reference | Admin Overview & Audit Log |
+| --- | --- |
+| ![API Keys](screenshots/api.png) | ![Admin Panel](screenshots/admin.png) |
 
-- **URL Shortening**: Create short links with optional custom codes
-- **Analytics**: Track clicks, IP addresses, user agents, and referrers (for logged-in users only)
-- **API Access**: RESTful API with API key authentication
-- **Admin Panel**: Manage users, links, and system statistics
-- **Cookie Authentication**: Secure authentication with username/password
-- **Auto Admin**: First registered user automatically becomes admin
-- **Security**: Multiple security headers and best practices
+> Screenshots were captured from the redesigned UI with synthetic sample data (no live credentials or API keys).
+
+## Key Features
+
+- **URL Shortening** — CSPRNG Base62 short codes (`7–8` chars) or custom slugs (`3–32` chars, reserved route protection).
+- **Link Controls** — Optional labels, expiration presets (`1h` to `1y`, enforced on every redirect), pause/resume toggles, and passphrase-gated redirects.
+- **Privacy-First Analytics** — SQL-aggregated daily click chart (SVG, zero external JS), browser/OS/device and referrer breakdowns, `/24` (IPv4) & `/48` (IPv6) IP masking, HMAC-SHA256 unique-visitor deduplication, and formula-safe CSV export.
+- **Hashed API Keys** — 256-bit random keys (`uf_<prefix>_<secret>`), stored exclusively as HMAC-SHA256 digests with optional expiry and one-time secret reveal.
+- **REST API (`/api/v1`)** — Create, list, inspect analytics, and delete links via `X-API-Key` with sliding-window rate limits.
+- **Admin Panel (`/admin`)** — System overview, searchable users and links management, safe delete/role updates, and recent security audit logs.
+- **Zero-Dependency Frontend** — Bespoke CSS design system, native `<dialog>` modals, accessible keyboard focus states, responsive mobile drawer, and strict CSP compliance (`script-src 'self'`, `style-src 'self'`).
+
+## Security & Cryptography Highlights
+
+See [SECURITY.md](SECURITY.md) for the full threat model and key-management details.
+
+- **PBKDF2-HMAC-SHA512** password hashing (310,000 iterations, 128-bit CSPRNG salt, constant-time compare, auto-rehash on login, dummy hash verification to reduce timing side-channels).
+- **HKDF-SHA256** key ring deriving domain-separated keys from `Security:EncryptionKeyBase64` for:
+  - **AES-256-GCM** field encryption (96-bit random nonce, 128-bit tag, AAD purpose binding; opt-in encrypted visitor IP retention via `Security:StoreEncryptedIp`).
+  - **HMAC-SHA256** API key digests and visitor deduplication hashes.
+- **Strict Redirect Safety** — Allowlists `http://` and `https://` only on both creation and redirect; blocks `javascript:`, `data:`, `vbscript:`, `file:`, embedded credentials (`https://trusted@evil.example`), and optional private/loopback targets (`Security:BlockPrivateNetworkTargets`).
+- **CSRF, Session & Abuse Protection** — Global `AutoValidateAntiforgeryTokenAttribute`, server-verified cookie `SecurityStamp` (instant revocation on logout-all, password change, demotion, or deletion), per-account lockout, and built-in ASP.NET Core `RateLimiter`.
+- **Hardened HTTP Headers** — Strict CSP Level 3, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 0`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, HSTS, `Cache-Control: no-store` on sensitive routes, and Kestrel `Server` header removal.
+- **Atomic First-Admin Bootstrap** — Serializable transaction guarded by a unique `AppSettings.Key` row prevents concurrent first-admin race conditions.
 
 ## Requirements
 
-- .NET 9.0 SDK
-- SQL Server (with Windows Authentication for database connection)
+- [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- SQL Server (LocalDB, SQL Server Express, or full SQL Server)
 
-## Configuration
+## Quick Start
 
-1. Update the connection string in `appsettings.json`:
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=YOUR_SERVER\\SQLEXPRESS;Database=DUSWA;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
-  },
-  "BaseUrl": "https://localhost:5001"
-}
-```
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/amirmmd92/URLForge.git
+   cd URLForge
+   ```
 
-2. Update `BaseUrl` to match your deployment URL.
+2. **Configure your database connection** in `appsettings.json` (or via environment variable `ConnectionStrings__DefaultConnection`):
+   ```json
+   {
+     "ConnectionStrings": {
+       "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=URLForge;Trusted_Connection=True;MultipleActiveResultSets=true;Encrypt=True;TrustServerCertificate=True"
+     }
+   }
+   ```
+   > **Upgrading from an earlier version:** The schema was overhauled (hashed API keys, normalized unique user columns, security stamps, privacy-masked analytics, and audit logs). Drop the old database or create a fresh database before running, or generate a new EF Core migration.
 
-## Database Setup
+3. **Run the application**
+   ```bash
+   dotnet run
+   ```
+   The database schema is created automatically on first startup via `EnsureCreated()` (for production deployments, prefer EF Core migrations).
 
-The database will be created automatically on first run using `EnsureCreated()`. For production, consider using migrations:
+4. **Create the first admin account**
+   Navigate to `/Account/Register`. When `Security:AllowFirstUserAutoAdmin` is `true` on an empty database, the first registered user is atomically granted administrator privileges. After initial setup, set `Security__AllowFirstUserAutoAdmin=false` in production.
+
+5. **Run the test suite**
+   ```bash
+   dotnet test URLForge.sln
+   ```
+
+## Production Configuration
+
+Outside `Development`, URLForge requires a 256-bit Base64 master key and fails fast at startup if it is missing or invalid:
 
 ```bash
-dotnet ef migrations add InitialCreate
-dotnet ef database update
+# Generate a 32-byte key
+openssl rand -base64 32
+
+# Example environment variables
+export ASPNETCORE_ENVIRONMENT=Production
+export Security__EncryptionKeyBase64="<generated-base64-key>"
+export ConnectionStrings__DefaultConnection="<sql-server-connection-string>"
+export BaseUrl="https://go.example.com"
+export AllowedHosts="go.example.com"
+export Security__AllowFirstUserAutoAdmin=false
 ```
 
-## Setting Up the First Admin User
+| Setting | Default | Description |
+| --- | --- | --- |
+| `BaseUrl` | `""` | Canonical HTTPS authority used for generated short URLs (mitigates Host header spoofing). |
+| `Security:EncryptionKeyBase64` | `""` | Required in non-Dev. 32-byte Base64 master key fed into HKDF-SHA256. |
+| `Security:StoreEncryptedIp` | `false` | When `true`, also stores AES-256-GCM encrypted full visitor IPs alongside masked IPs. |
+| `Security:PasswordHashIterations` | `310000` | PBKDF2-HMAC-SHA512 iteration count (`100000`–`2000000`). |
+| `Security:MaxFailedLoginAttempts` | `5` | Failed sign-ins before temporary lockout. |
+| `Security:LockoutMinutes` | `15` | Lockout duration in minutes. |
+| `Security:SessionTimeoutHours` | `168` | Persistent "Keep me signed in" cookie lifetime. |
+| `Security:MaxApiKeysPerUser` | `10` | Maximum concurrent active API keys per user. |
+| `Security:AllowFirstUserAutoAdmin` | `true` | Allows the very first registered user on an empty DB to become admin. |
+| `Security:BlockPrivateNetworkTargets` | `false` | Rejects `localhost` and RFC1918/link-local target URLs. |
+| `Security:TrustForwardedHeaders` | `false` | Enable only behind a trusted reverse proxy. |
 
-**The first user who registers will automatically become an admin.** This feature is enabled by default and will only work once. After the first admin is created, this automatic assignment is disabled.
+## REST API (`/api/v1`)
 
-### Removing the Auto-Admin Feature (Optional)
+All endpoints except anonymous `POST /api/v1/shorten` require the `X-API-Key` header.
 
-After creating your first admin, if you want to remove this feature completely, you can delete the following:
-
-1. **Delete the AppSettings model file:**
-   - `Models/AppSettings.cs`
-
-2. **Update `Data/ApplicationDbContext.cs`:**
-   - Remove the line: `public DbSet<AppSettings> AppSettings { get; set; }`
-
-3. **Update `Services/UserService.cs` in the `RegisterAsync` method:**
-   - Remove lines 47-50 (the first admin check)
-   - Remove lines 60 (the `IsAdmin` assignment logic)
-   - Remove lines 67-78 (the AppSettings saving logic)
-   - Change line 60 to: `IsAdmin = false,`
-
-Here's the simplified `RegisterAsync` method after removal:
-
-```csharp
-public async Task<User?> RegisterAsync(string username, string email, string password)
-{
-    // ... validation code ...
-    
-    var user = new User
-    {
-        Username = username,
-        Email = email,
-        PasswordHash = passwordHash,
-        IsAdmin = false,  // Simple assignment
-        CreatedAt = DateTime.UtcNow
-    };
-
-    _context.Users.Add(user);
-    await _context.SaveChangesAsync();
-    return user;
-}
+### Create a short link
+```bash
+curl -X POST "https://localhost:7078/api/v1/shorten" \
+  -H "X-API-Key: uf_prefix_secret" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://github.com/amirmmd92/URLForge",
+    "customCode": "urlforge",
+    "title": "URLForge Repo",
+    "expiresInDays": 30,
+    "password": "optional-passphrase"
+  }'
 ```
 
-**Note:** You can also simply keep the feature - it won't affect anything after the first admin is created since the check prevents it from running again.
-
-To manually create additional admins, use the Admin Panel after logging in as the first admin.
-
-## Usage
-
-### Web Interface
-
-- **Home Page** (`/`): Create short links (works without login)
-- **Dashboard** (`/Home/Dashboard`): View and manage your links (requires login)
-- **Analytics** (`/Home/Analytics/{id}`): View detailed analytics for a link (requires login and ownership)
-- **API Keys** (`/Home/ApiKeys`): Manage your API keys (requires login)
-- **Admin Panel** (`/admin`): System administration (requires admin role)
-
-### API Usage
-
-#### Create Short Link
-
-```http
-POST /api/Api/shorten
-X-API-Key: your-api-key-here
-Content-Type: application/json
-
-{
-  "url": "https://example.com",
-  "customCode": "optional-custom-code"
-}
+### List your links
+```bash
+curl -H "X-API-Key: uf_prefix_secret" "https://localhost:7078/api/v1/links"
 ```
 
-#### Get User Links
-
-```http
-GET /api/Api/links
-X-API-Key: your-api-key-here
+### Get link analytics
+```bash
+curl -H "X-API-Key: uf_prefix_secret" "https://localhost:7078/api/v1/links/1/analytics?days=14"
 ```
 
-#### Get Link Analytics
-
-```http
-GET /api/Api/analytics/{linkId}
-X-API-Key: your-api-key-here
+### Delete a link
+```bash
+curl -X DELETE -H "X-API-Key: uf_prefix_secret" "https://localhost:7078/api/v1/links/1"
 ```
 
-#### Delete Link
-
-```http
-DELETE /api/Api/links/{linkId}
-X-API-Key: your-api-key-here
-```
-
-### Accessing Short Links
-
-Short links are accessed via: `/r/{shortCode}`
-
-The system automatically redirects to the original URL and tracks analytics (if the link was created by a logged-in user).
-
-## Security Features
-
-- Cookie-based Authentication with secure password hashing (BCrypt)
-- API key authentication for API endpoints
-- Security headers (X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, etc.)
-- HSTS enabled
-- Input validation and SQL injection protection (via EF Core)
-- Authorization checks for all sensitive operations
-- Anti-forgery token protection
-
-## Analytics
-
-Analytics are only available for links created by logged-in users. Anonymous links cannot be tracked for privacy and security reasons.
-
-Analytics include:
-- Total clicks
-- Unique clicks (by IP address)
-- Clicks by country
-- Recent clicks with IP, user agent, and referer
-- Click timestamps
+Short links redirect via `GET /r/{shortCode}` (and `POST /r/{shortCode}/unlock` for passphrase-protected links).
 
 ## Project Structure
 
-```
-├── Controllers/          # MVC controllers
-│   ├── HomeController.cs
-│   ├── ApiController.cs
-│   ├── AdminController.cs
-│   ├── RedirectController.cs
-│   └── AccountController.cs
-├── Models/              # Database models
-│   ├── User.cs
-│   ├── ShortLink.cs
-│   ├── ClickAnalytics.cs
-│   ├── ApiKey.cs
-│   └── AppSettings.cs
-├── Services/            # Business logic services
-│   ├── UrlShortenerService.cs
-│   ├── AnalyticsService.cs
-│   ├── ApiKeyService.cs
-│   └── UserService.cs
-├── Data/                # Data access layer
-│   └── ApplicationDbContext.cs
-└── Views/               # Razor views
+```text
+├── URLForge.sln
+├── URLForge.csproj
+├── Program.cs                  # Hardened middleware, auth, antiforgery, rate limits
+├── SECURITY.md                 # Threat model, crypto primitives, deployment guide
+├── Security/
+│   ├── KeyRing.cs              # HKDF-SHA256 domain key derivation
+│   ├── PasswordHasher.cs       # PBKDF2-HMAC-SHA512 & NIST-aligned policy
+│   ├── TokenCrypto.cs          # CSPRNG slugs/API keys, HMAC, IP masking
+│   ├── FieldEncryptionService.cs # AES-256-GCM authenticated encryption
+│   ├── UrlSafetyValidator.cs   # URL/slug validation, CSV neutralization, UA parser
+│   ├── SecurityHeadersMiddleware.cs
+│   └── SecurityOptions.cs
+├── Data/ApplicationDbContext.cs
+├── Models/                     # Entities & ViewModels
+├── Services/                   # User, UrlShortener, Analytics, ApiKey, AuditLog
+├── Controllers/                # Home, Account, Redirect, Api (/api/v1), Admin
+├── Views/                      # Zero-inline-script Razor views
+├── wwwroot/                    # Bespoke CSS design system, app.js, favicon.svg
+├── screenshots/                # Current UI screenshots
+└── tests/URLForge.Tests/       # xUnit security & validation test suite
 ```
 
 ## License
 
-This project is provided as-is for educational and development purposes.
-
+This project is provided for educational and development purposes.

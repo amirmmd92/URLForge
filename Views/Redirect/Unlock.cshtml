@@ -1,0 +1,37 @@
+@model URLForge.Models.ViewModels.UnlockLinkViewModel
+@{
+    ViewData["Title"] = "Protected link";
+}
+
+<section class="shell section-pad">
+  <div class="narrow-sheet">
+    <div class="status-code mono">Protected</div>
+    <h1 class="page-title">@(string.IsNullOrWhiteSpace(Model.Title) ? $"/r/{Model.ShortCode}" : Model.Title)</h1>
+    <p class="page-lead">This short link is passphrase-protected. Enter the passphrase to continue to the destination.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+      <div class="banner banner-danger mt-2" role="alert">
+        <span>@Model.ErrorMessage</span>
+      </div>
+    }
+
+    <form action="/r/@Model.ShortCode/unlock" method="post" class="auth-form">
+      @Html.AntiForgeryToken()
+      <div class="field-group">
+        <label for="linkPassword" class="field-label">Link passphrase</label>
+        <div class="password-wrap">
+          <input type="password"
+                 id="linkPassword"
+                 name="linkPassword"
+                 class="input"
+                 autocomplete="off"
+                 required
+                 autofocus />
+          <button type="button" class="password-toggle" data-toggle-password="linkPassword" aria-label="Show passphrase">Show</button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-full">Unlock and continue</button>
+    </form>
+  </div>
+</section>

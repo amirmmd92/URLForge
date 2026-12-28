@@ -1,190 +1,201 @@
-using Distributed_URL_Shortener_with_Analytics.Data;
-using Distributed_URL_Shortener_with_Analytics.Models;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
-using System.Text;
+using Microsoft.Extensions.Options;
+using URLForge.Data;
+using URLForge.Models;
+using URLForge.Models.ViewModels;
+using URLForge.Security;
 
-namespace Distributed_URL_Shortener_with_Analytics.Services
+namespace URLForge.Services;
+
+public sealed record ApiKeyCreationResult(bool Success, string? PlaintextKey, ApiKeySummaryViewModel? Summary, string? ErrorMessage);
+
+public interface IApiKeyService
 {
-    // Service for API key management
-    public interface IApiKeyService
-    {
-        Task<ApiKey?> CreateApiKeyAsync(int userId, string? description = null);
-        Task<bool> ValidateApiKeyAsync(string apiKey);
-        Task<User?> GetUserByApiKeyAsync(string apiKey);
-        Task<List<ApiKey>> GetUserApiKeysAsync(int userId);
-        Task<bool> RevokeApiKeyAsync(int apiKeyId, int userId);
-        Task UpdateLastUsedAsync(string apiKey);
-    }
-
-    public class ApiKeyService : IApiKeyService
-    {
-        private readonly ApplicationDbContext _context;
-        private readonly ILogger<ApiKeyService> _logger;
-
-        public ApiKeyService(ApplicationDbContext context, ILogger<ApiKeyService> logger)
-        {
-            _context = context;
-            _logger = logger;
-        }
-
-        // Generate a secure API key
-        private string GenerateApiKey()
-        {
-            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-            var random = new Random();
-            var key = new string(Enumerable.Repeat(chars, 32)
-                .Select(s => s[random.Next(s.Length)]).ToArray());
-            
-            // Add prefix for identification
-            return $"duswa_" + key;
-        }
-
-        // Create a new API key for user
-        public async Task<ApiKey?> CreateApiKeyAsync(int userId, string? description = null)
-        {
-            try
-            {
-                string apiKey;
-                bool keyExists;
-                
-                // Ensure unique key
-                do
-                {
-                    apiKey = GenerateApiKey();
-                    keyExists = await _context.ApiKeys.AnyAsync(a => a.Key == apiKey);
-                } while (keyExists);
-
-                var newApiKey = new ApiKey
-                {
-                    UserId = userId,
-                    Key = apiKey,
-                    Description = description,
-                    CreatedAt = DateTime.UtcNow,
-                    IsActive = true
-                };
-
-                _context.ApiKeys.Add(newApiKey);
-                await _context.SaveChangesAsync();
-
-                return newApiKey;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error creating API key");
-                return null;
-            }
-        }
-
-        // Validate API key
-        public async Task<bool> ValidateApiKeyAsync(string apiKey)
-        {
-            try
-            {
-                var key = await _context.ApiKeys
-                    .FirstOrDefaultAsync(a => a.Key == apiKey && a.IsActive);
-
-                if (key == null)
-                {
-                    return false;
-                }
-
-                // Check expiration
-                if (key.ExpiresAt.HasValue && key.ExpiresAt.Value < DateTime.UtcNow)
-                {
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error validating API key");
-                return false;
-            }
-        }
-
-        // Get user by API key
-        public async Task<User?> GetUserByApiKeyAsync(string apiKey)
-        {
-            try
-            {
-                var key = await _context.ApiKeys
-                    .Include(a => a.User)
-                    .FirstOrDefaultAsync(a => a.Key == apiKey && a.IsActive);
-
-                if (key == null)
-                {
-                    return null;
-                }
-
-                // Check expiration
-                if (key.ExpiresAt.HasValue && key.ExpiresAt.Value < DateTime.UtcNow)
-                {
-                    return null;
-                }
-
-                return key.User;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error getting user by API key");
-                return null;
-            }
-        }
-
-        // Get all API keys for a user
-        public async Task<List<ApiKey>> GetUserApiKeysAsync(int userId)
-        {
-            return await _context.ApiKeys
-                .Where(a => a.UserId == userId)
-                .OrderByDescending(a => a.CreatedAt)
-                .ToListAsync();
-        }
-
-        // Revoke API key
-        public async Task<bool> RevokeApiKeyAsync(int apiKeyId, int userId)
-        {
-            try
-            {
-                var apiKey = await _context.ApiKeys
-                    .FirstOrDefaultAsync(a => a.Id == apiKeyId && a.UserId == userId);
-
-                if (apiKey == null)
-                {
-                    return false;
-                }
-
-                apiKey.IsActive = false;
-                await _context.SaveChangesAsync();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error revoking API key");
-                return false;
-            }
-        }
-
-        // Update last used timestamp
-        public async Task UpdateLastUsedAsync(string apiKey)
-        {
-            try
-            {
-                var key = await _context.ApiKeys
-                    .FirstOrDefaultAsync(a => a.Key == apiKey && a.IsActive);
-
-                if (key != null)
-                {
-                    key.LastUsedAt = DateTime.UtcNow;
-                    await _context.SaveChangesAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error updating last used");
-            }
-        }
-    }
+    Task<ApiKeyCreationResult> CreateApiKeyAsync(int userId, string? description = null, int? expiresInDays = null, string? ipAddress = null);
+    Task<User?> AuthenticateApiKeyAsync(string rawApiKey);
+    Task<List<ApiKeySummaryViewModel>> GetUserApiKeysAsync(int userId);
+    Task<bool> RevokeApiKeyAsync(int apiKeyId, int userId, string? ipAddress = null);
 }
 
+public sealed class ApiKeyService : IApiKeyService
+{
+    private readonly ApplicationDbContext _context;
+    private readonly ITokenCrypto _tokenCrypto;
+    private readonly IAuditLogService _auditLog;
+    private readonly SecurityOptions _securityOptions;
+    private readonly ILogger<ApiKeyService> _logger;
+
+    public ApiKeyService(
+        ApplicationDbContext context,
+        ITokenCrypto tokenCrypto,
+        IAuditLogService auditLog,
+        IOptions<SecurityOptions> securityOptions,
+        ILogger<ApiKeyService> logger)
+    {
+        _context = context;
+        _tokenCrypto = tokenCrypto;
+        _auditLog = auditLog;
+        _securityOptions = securityOptions.Value;
+        _logger = logger;
+    }
+
+    public async Task<ApiKeyCreationResult> CreateApiKeyAsync(
+        int userId,
+        string? description = null,
+        int? expiresInDays = null,
+        string? ipAddress = null)
+    {
+        var activeCount = await _context.ApiKeys.CountAsync(k =>
+            k.UserId == userId &&
+            k.IsActive &&
+            (!k.ExpiresAt.HasValue || k.ExpiresAt > DateTime.UtcNow));
+
+        var maxKeys = Math.Clamp(_securityOptions.MaxApiKeysPerUser, 1, 100);
+        if (activeCount >= maxKeys)
+        {
+            return new ApiKeyCreationResult(false, null, null, $"Maximum of {maxKeys} active API keys reached. Revoke an unused key first.");
+        }
+
+        DateTime? expiresAt = null;
+        if (expiresInDays.HasValue && expiresInDays.Value > 0)
+        {
+            expiresAt = DateTime.UtcNow.AddDays(Math.Clamp(expiresInDays.Value, 1, 3650));
+        }
+
+        var cleanDescription = string.IsNullOrWhiteSpace(description)
+            ? null
+            : TokenCrypto.SanitizeForLog(description, 200);
+
+        GeneratedApiKey generated;
+        var tries = 0;
+        do
+        {
+            generated = _tokenCrypto.GenerateApiKey();
+            tries++;
+        } while (tries < 5 && await _context.ApiKeys.AnyAsync(a => a.KeyPrefix == generated.Prefix));
+
+        var entity = new ApiKey
+        {
+            UserId = userId,
+            KeyPrefix = generated.Prefix,
+            KeyHash = generated.Hash,
+            Description = cleanDescription,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = expiresAt,
+            IsActive = true
+        };
+
+        try
+        {
+            _context.ApiKeys.Add(entity);
+            await _context.SaveChangesAsync();
+
+            await _auditLog.LogAsync(
+                "apikey.created",
+                userId,
+                entity.KeyPrefix,
+                expiresAt.HasValue ? $"Expires {expiresAt:yyyy-MM-dd}" : "No expiration",
+                ipAddress);
+
+            var summary = new ApiKeySummaryViewModel
+            {
+                Id = entity.Id,
+                KeyPrefix = entity.KeyPrefix,
+                Description = entity.Description,
+                CreatedAt = entity.CreatedAt,
+                ExpiresAt = entity.ExpiresAt,
+                IsActive = entity.IsActive
+            };
+
+            return new ApiKeyCreationResult(true, generated.FullKey, summary, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating API key");
+            return new ApiKeyCreationResult(false, null, null, "Could not create API key.");
+        }
+    }
+
+    public async Task<User?> AuthenticateApiKeyAsync(string rawApiKey)
+    {
+        var prefix = _tokenCrypto.ExtractApiKeyPrefix(rawApiKey);
+        if (prefix is null)
+        {
+            return null;
+        }
+
+        var keyEntity = await _context.ApiKeys
+            .Include(a => a.User)
+            .FirstOrDefaultAsync(a => a.KeyPrefix == prefix && a.IsActive);
+
+        if (keyEntity is null)
+        {
+            return null;
+        }
+
+        if (keyEntity.ExpiresAt.HasValue && keyEntity.ExpiresAt.Value <= DateTime.UtcNow)
+        {
+            return null;
+        }
+
+        if (!_tokenCrypto.VerifyApiKeyHash(rawApiKey, keyEntity.KeyHash))
+        {
+            return null;
+        }
+
+        // Throttle LastUsedAt writes to prevent write amplification under heavy API load.
+        var now = DateTime.UtcNow;
+        if (!keyEntity.LastUsedAt.HasValue || (now - keyEntity.LastUsedAt.Value).TotalSeconds >= 60)
+        {
+            keyEntity.LastUsedAt = now;
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not update API key LastUsedAt for {Prefix}", keyEntity.KeyPrefix);
+            }
+        }
+
+        return keyEntity.User;
+    }
+
+    public async Task<List<ApiKeySummaryViewModel>> GetUserApiKeysAsync(int userId)
+    {
+        return await _context.ApiKeys
+            .AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => new ApiKeySummaryViewModel
+            {
+                Id = a.Id,
+                KeyPrefix = a.KeyPrefix,
+                Description = a.Description,
+                CreatedAt = a.CreatedAt,
+                ExpiresAt = a.ExpiresAt,
+                LastUsedAt = a.LastUsedAt,
+                RevokedAt = a.RevokedAt,
+                IsActive = a.IsActive
+            })
+            .ToListAsync();
+    }
+
+    public async Task<bool> RevokeApiKeyAsync(int apiKeyId, int userId, string? ipAddress = null)
+    {
+        var apiKey = await _context.ApiKeys
+            .FirstOrDefaultAsync(a => a.Id == apiKeyId && a.UserId == userId && a.IsActive);
+
+        if (apiKey is null)
+        {
+            return false;
+        }
+
+        apiKey.IsActive = false;
+        apiKey.RevokedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        await _auditLog.LogAsync("apikey.revoked", userId, apiKey.KeyPrefix, null, ipAddress);
+        return true;
+    }
+}

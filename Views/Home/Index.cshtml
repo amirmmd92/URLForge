@@ -1,125 +1,241 @@
 @{
-    ViewData["Title"] = "URL Shortener";
+    ViewData["Title"] = "Shorten";
+    var baseUrl = (ViewBag.BaseUrl as string ?? "https://localhost:7078").TrimEnd('/');
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-body p-5">
-                <h1 class="card-title text-center mb-4">
-                    <i class="bi bi-link-45deg"></i> Shorten Your URL
-                </h1>
-                <p class="text-center text-muted mb-4">
-                    Create short links and track analytics. Login to access advanced features.
-                </p>
+<section class="hero-band">
+  <div class="shell hero-grid">
+    <div class="hero-primary">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>URLForge · ASP.NET Core 9</span>
+      </div>
 
-                <form id="shortenForm">
-                    <div class="mb-3">
-                        <label for="originalUrl" class="form-label">Enter URL to shorten</label>
-                        <input type="url" class="form-control form-control-lg" id="originalUrl" 
-                               placeholder="https://example.com" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="customCode" class="form-label">Custom Code (Optional)</label>
-                        <input type="text" class="form-control" id="customCode" 
-                               placeholder="my-custom-link" pattern="[a-zA-Z0-9_-]+">
-                        <small class="form-text text-muted">Only letters, numbers, dash, and underscore allowed</small>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-lg w-100">
-                        <i class="bi bi-scissors"></i> Shorten URL
-                    </button>
-                </form>
+      <h1 class="hero-title">Short links built for inspection and control.</h1>
+      <p class="hero-lead">
+        Create fast, collision-safe short URLs with optional expiration, passphrase gates,
+        hashed API keys, and privacy-first analytics. Zero third-party scripts.
+      </p>
 
-                <div id="result" class="mt-4" style="display: none;">
-                    <div class="alert alert-success">
-                        <h5><i class="bi bi-check-circle"></i> Success!</h5>
-                        <p class="mb-2">Your short URL:</p>
-                        <div class="input-group">
-                            <input type="text" class="form-control" id="shortUrlResult" readonly>
-                            <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard()">
-                                <i class="bi bi-clipboard"></i> Copy
-                            </button>
-                        </div>
-                        <div id="analyticsInfo" class="mt-2"></div>
-                    </div>
-                </div>
+      <div class="forge-sheet">
+        <form id="shortenForm" novalidate>
+          <div class="field-group">
+            <label for="originalUrl" class="field-label">Destination URL</label>
+            <input type="url"
+                   class="input input-lg mono"
+                   id="originalUrl"
+                   name="originalUrl"
+                   placeholder="https://example.com/docs/architecture"
+                   autocomplete="url"
+                   required />
+            <span class="field-hint">Only <code class="mono">http://</code> and <code class="mono">https://</code> URLs without embedded credentials are accepted.</span>
+          </div>
 
-                <div id="error" class="mt-4" style="display: none;">
-                    <div class="alert alert-danger">
-                        <i class="bi bi-exclamation-triangle"></i> <span id="errorMessage"></span>
-                    </div>
-                </div>
+          <button type="button"
+                  class="advanced-toggle"
+                  data-toggle-panel="advancedOptions"
+                  aria-expanded="false"
+                  aria-controls="advancedOptions">
+            <span>Options: custom slug, title, expiration, passphrase</span>
+            <span class="mono" data-chevron>+</span>
+          </button>
+
+          <div id="advancedOptions" class="advanced-panel" hidden>
+            <div class="field-group">
+              <label for="customCode" class="field-label">Custom slug</label>
+              <div class="input-with-prefix">
+                <span class="input-prefix">/r/</span>
+                <input type="text"
+                       class="input"
+                       id="customCode"
+                       name="customCode"
+                       placeholder="release-notes"
+                       minlength="3"
+                       maxlength="32"
+                       pattern="[a-zA-Z0-9]([a-zA-Z0-9_\-]*[a-zA-Z0-9])?" />
+              </div>
+              <span class="field-hint">3–32 chars: letters, numbers, hyphens, underscores.</span>
             </div>
+
+            <div class="field-group">
+              <label for="linkTitle" class="field-label">Label (optional)</label>
+              <input type="text"
+                     class="input"
+                     id="linkTitle"
+                     name="linkTitle"
+                     maxlength="120"
+                     placeholder="Q4 product announcement" />
+              <span class="field-hint">Shown in your dashboard and unlock prompt.</span>
+            </div>
+
+            <div class="field-group">
+              <label for="expiresIn" class="field-label">Expiration</label>
+              <select id="expiresIn" name="expiresIn" class="select">
+                <option value="never">Never expires</option>
+                <option value="1h">1 hour</option>
+                <option value="24h">24 hours</option>
+                <option value="7d">7 days</option>
+                <option value="30d">30 days</option>
+                <option value="90d">90 days</option>
+                <option value="1y">1 year</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label for="linkPassword" class="field-label">Passphrase gate (optional)</label>
+              <div class="password-wrap">
+                <input type="password"
+                       class="input"
+                       id="linkPassword"
+                       name="linkPassword"
+                       minlength="4"
+                       maxlength="128"
+                       autocomplete="new-password"
+                       placeholder="Min 4 characters" />
+                <button type="button" class="password-toggle" data-toggle-password="linkPassword" aria-label="Show password">Show</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="forge-footer">
+            <div class="preview-pill" aria-label="Preview of generated short link">
+              <span>@baseUrl/r/</span><strong id="slugPreview">auto-generated</strong>
+            </div>
+            <button type="submit" id="shortenSubmitBtn" class="btn btn-primary">
+              Forge link
+            </button>
+          </div>
+        </form>
+
+        <div id="shortenResult" class="result-box" role="status" aria-live="polite" hidden>
+          <div class="result-head">
+            <span class="result-label">Link ready</span>
+            <a id="shortUrlOpenLink" href="#" target="_blank" rel="noopener noreferrer nofollow" class="text-small mono">Open target ↗</a>
+          </div>
+          <div class="result-row">
+            <input type="text" id="shortUrlResult" class="result-input" readonly aria-label="Generated short URL" />
+            <button type="button" class="btn btn-accent btn-sm" data-copy-target="shortUrlResult">Copy URL</button>
+          </div>
+          <div id="shortenResultMeta" class="result-meta"></div>
         </div>
 
-        <div class="card mt-4">
-            <div class="card-body">
-                <h5 class="card-title"><i class="bi bi-info-circle"></i> Features</h5>
-                <ul class="list-unstyled">
-                    <li><i class="bi bi-check-circle text-success"></i> Free URL shortening</li>
-                    <li><i class="bi bi-check-circle text-success"></i> Custom short codes</li>
-                    <li><i class="bi bi-check-circle text-success"></i> Analytics for logged-in users</li>
-                    <li><i class="bi bi-check-circle text-success"></i> RESTful API access</li>
-                    <li><i class="bi bi-check-circle text-success"></i> Secure and fast</li>
-                </ul>
-            </div>
+        <div id="shortenError" class="banner banner-danger mt-2" role="alert" hidden>
+          <span id="shortenErrorMessage"></span>
         </div>
+      </div>
     </div>
-</div>
 
-@section Scripts {
-    <script>
-        document.getElementById('shortenForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const originalUrl = document.getElementById('originalUrl').value;
-            const customCode = document.getElementById('customCode').value;
-            const resultDiv = document.getElementById('result');
-            const errorDiv = document.getElementById('error');
-            
-            // Hide previous results
-            resultDiv.style.display = 'none';
-            errorDiv.style.display = 'none';
-            
-            try {
-                const response = await fetch('/Home/CreateShortLink', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: new URLSearchParams({
-                        originalUrl: originalUrl,
-                        customCode: customCode || ''
-                    })
-                });
-                
-                const data = await response.json();
-                
-                if (data.success) {
-                    document.getElementById('shortUrlResult').value = data.shortUrl;
-                    const analyticsInfo = document.getElementById('analyticsInfo');
-                    if (data.hasAnalytics) {
-                        analyticsInfo.innerHTML = '<small class="text-muted"><i class="bi bi-graph-up"></i> Analytics available in your dashboard</small>';
-                    } else {
-                        analyticsInfo.innerHTML = '<small class="text-muted"><i class="bi bi-info-circle"></i> Login to enable analytics</small>';
-                    }
-                    resultDiv.style.display = 'block';
-                } else {
-                    document.getElementById('errorMessage').textContent = data.message || 'Failed to create short link';
-                    errorDiv.style.display = 'block';
-                }
-            } catch (error) {
-                document.getElementById('errorMessage').textContent = 'An error occurred. Please try again.';
-                errorDiv.style.display = 'block';
-            }
-        });
-        
-        function copyToClipboard() {
-            const input = document.getElementById('shortUrlResult');
-            input.select();
-            document.execCommand('copy');
-            alert('Copied to clipboard!');
+    <aside class="spec-ledger" aria-label="Security architecture specification">
+      <div class="spec-ledger-head">
+        <span>Security Ledger</span>
+        <span class="spec-status">Enforced</span>
+      </div>
+      <ul class="spec-list">
+        <li class="spec-item">
+          <span class="spec-name">Password hashing</span>
+          <span class="spec-val">PBKDF2-SHA512</span>
+          <span class="spec-desc">310,000 iterations, 128-bit salt, constant-time verify, timing-equalized unknown logins.</span>
+        </li>
+        <li class="spec-item">
+          <span class="spec-name">API key storage</span>
+          <span class="spec-val">HMAC-SHA256</span>
+          <span class="spec-desc">256-bit CSPRNG secret prefixed for indexed lookup; shown once, never persisted in plaintext.</span>
+        </li>
+        <li class="spec-item">
+          <span class="spec-name">Field encryption</span>
+          <span class="spec-val">AES-256-GCM</span>
+          <span class="spec-desc">HKDF-derived domain keys, 96-bit nonces, 128-bit auth tags, and AAD purpose binding.</span>
+        </li>
+        <li class="spec-item">
+          <span class="spec-name">Visitor analytics privacy</span>
+          <span class="spec-val">/24 · HMAC</span>
+          <span class="spec-desc">Masked IP storage by default with keyed HMAC deduplication for unique click counts.</span>
+        </li>
+        <li class="spec-item">
+          <span class="spec-name">Browser &amp; CSRF defense</span>
+          <span class="spec-val">CSP L3</span>
+          <span class="spec-desc">Zero inline scripts, global anti-forgery validation, strict SameSite cookies, rate limiting.</span>
+        </li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<section class="shell section-pad">
+  <div class="lower-grid">
+    <div>
+      <h2 class="section-heading">Built for reliability, not visual noise</h2>
+      <p class="section-sub">Every feature maps directly to a concrete security or operational requirement.</p>
+
+      <ol class="feature-ledger">
+        <li>
+          <span class="feature-num">01</span>
+          <div>
+            <h3>Redirect validation on every hop</h3>
+            <p>Destination URLs are allowlisted to <code class="mono">http/https</code> both at creation and before redirecting, blocking scheme injection and expired or deactivated links.</p>
+          </div>
+        </li>
+        <li>
+          <span class="feature-num">02</span>
+          <div>
+            <h3>Revocable sessions &amp; lockout</h3>
+            <p>Every cookie carries a server-verified security stamp. Password changes, role edits, and account deletions take effect immediately.</p>
+          </div>
+        </li>
+        <li>
+          <span class="feature-num">03</span>
+          <div>
+            <h3>Actionable link analytics</h3>
+            <p>Track clicks over time, browsers, devices, OS, and referrer hosts in SQL-aggregated views, with formula-safe CSV export.</p>
+          </div>
+        </li>
+        <li>
+          <span class="feature-num">04</span>
+          <div>
+            <h3>Clean REST API</h3>
+            <p>Automate link creation, listing, analytics, and deletion via <code class="mono">/api/v1</code> with sliding-window rate limits.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="button-row">
+        @if (isAuthenticated)
+        {
+          <a href="/Home/Dashboard" class="btn btn-primary btn-sm">Open my links</a>
+          <a href="/Home/ApiKeys" class="btn btn-secondary btn-sm">Manage API keys</a>
         }
-    </script>
-}
+        else
+        {
+          <a href="/Account/Register" class="btn btn-primary btn-sm">Create free account</a>
+          <a href="/Account/Login" class="btn btn-secondary btn-sm">Sign in</a>
+        }
+      </div>
+    </div>
 
+    <div class="code-panel">
+      <div class="code-panel-head">
+        <span>REST API · /api/v1/shorten</span>
+        <button type="button" class="btn btn-ghost btn-xs" data-copy-target="homeCurlSnippet">Copy</button>
+      </div>
+      <pre id="homeCurlSnippet"><span class="code-muted"># Create a tracked, expiring short link</span>
+curl -X POST "@baseUrl/api/v1/shorten" \
+  -H "X-API-Key: uf_yourprefix_your256bitsecret" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://github.com/amirmmd92/URLForge",
+    "customCode": "urlforge-repo",
+    "expiresInDays": 30
+  }'
+
+<span class="code-muted"># Response (201 Created)</span>
+{
+  "id": 14,
+  "shortCode": <span class="code-accent">"urlforge-repo"</span>,
+  "shortUrl": <span class="code-accent">"@baseUrl/r/urlforge-repo"</span>,
+  "hasAnalytics": true,
+  "isPasswordProtected": false
+}</pre>
+    </div>
+  </div>
+</section>

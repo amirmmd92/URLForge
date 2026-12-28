@@ -1,39 +1,52 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Distributed_URL_Shortener_with_Analytics.Models
+namespace URLForge.Models;
+
+public class ShortLink
 {
-    // Short link model to store shortened URLs
-    public class ShortLink
-    {
-        [Key]
-        public int Id { get; set; }
+    [Key]
+    public int Id { get; set; }
 
-        [Required]
-        [MaxLength(10)]
-        public string ShortCode { get; set; } = string.Empty;
+    [Required]
+    [MaxLength(32)]
+    public string ShortCode { get; set; } = string.Empty;
 
-        [Required]
-        [MaxLength(2048)]
-        public string OriginalUrl { get; set; } = string.Empty;
+    [Required]
+    [MaxLength(2048)]
+    public string OriginalUrl { get; set; } = string.Empty;
 
-        // Nullable - if null, link was created without login
-        public int? UserId { get; set; }
+    [MaxLength(120)]
+    public string? Title { get; set; }
 
-        [ForeignKey("UserId")]
-        public virtual User? User { get; set; }
+    /// <summary>
+    /// Optional PBKDF2-HMAC-SHA512 hash to gate redirect behind a link passphrase.
+    /// </summary>
+    [MaxLength(256)]
+    public string? PasswordHash { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// Nullable: anonymous links have no owner and are not tracked for analytics.
+    /// </summary>
+    public int? UserId { get; set; }
 
-        public DateTime? ExpiresAt { get; set; }
+    [ForeignKey(nameof(UserId))]
+    public virtual User? User { get; set; }
 
-        public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        // Navigation property for analytics
-        public virtual ICollection<ClickAnalytics> ClickAnalytics { get; set; } = new List<ClickAnalytics>();
+    public DateTime? ExpiresAt { get; set; }
 
-        // Check if analytics are available (only if created by logged in user)
-        public bool HasAnalytics => UserId.HasValue;
-    }
+    public bool IsActive { get; set; } = true;
+
+    public virtual ICollection<ClickAnalytics> ClickAnalytics { get; set; } = new List<ClickAnalytics>();
+
+    [NotMapped]
+    public bool HasAnalytics => UserId.HasValue;
+
+    [NotMapped]
+    public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value <= DateTime.UtcNow;
+
+    [NotMapped]
+    public bool IsPasswordProtected => !string.IsNullOrEmpty(PasswordHash);
 }
-

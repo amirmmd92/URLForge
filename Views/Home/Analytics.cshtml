@@ -1,124 +1,295 @@
-@model Distributed_URL_Shortener_with_Analytics.Services.AnalyticsViewModel
+@model URLForge.Models.ViewModels.LinkAnalyticsViewModel
 @{
-    ViewData["Title"] = "Analytics";
-    var baseUrl = ViewBag.BaseUrl as string ?? "";
+    ViewData["Title"] = $"Analytics · {Model.ShortCode}";
+    var baseUrl = (ViewBag.BaseUrl as string ?? "").TrimEnd('/');
+    var shortUrl = $"{baseUrl}/r/{Model.ShortCode}";
+    var selectedDays = (ViewBag.SelectedDays as int?) ?? 14;
+
+    var chartData = Model.ClicksByDate;
+    var maxCount = chartData.Any() ? Math.Max(1, chartData.Max(d => d.Count)) : 1;
+    const int svgWidth = 760;
+    const int svgHeight = 220;
+    const int padLeft = 36;
+    const int padRight = 14;
+    const int padTop = 18;
+    const int padBottom = 34;
+    var plotWidth = svgWidth - padLeft - padRight;
+    var plotHeight = svgHeight - padTop - padBottom;
+    var slotWidth = chartData.Count > 0 ? (double)plotWidth / chartData.Count : plotWidth;
+    var barWidth = Math.Max(6, slotWidth * 0.62);
+    var labelStep = chartData.Count > 15 ? 4 : chartData.Count > 10 ? 2 : 1;
 }
 
-<div class="row">
-    <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-body">
-                <h2 class="card-title"><i class="bi bi-graph-up"></i> Link Analytics</h2>
-                <p class="text-muted mb-0">
-                    <strong>Short URL:</strong> <a href="@baseUrl/r/@Model.ShortCode" target="_blank">@baseUrl/r/@Model.ShortCode</a><br>
-                    <strong>Original URL:</strong> <a href="@Model.OriginalUrl" target="_blank">@Model.OriginalUrl</a>
-                </p>
-            </div>
+<section class="shell section-pad">
+  <div class="page-header">
+    <div>
+      <div class="eyebrow">
+        <a href="/Home/Dashboard">← Back to Links</a>
+      </div>
+      <h1 class="page-title">@(string.IsNullOrWhiteSpace(Model.Title) ? $"/r/{Model.ShortCode}" : Model.Title)</h1>
+      <div class="url-header-meta">
+        <div>
+          <span class="text-muted">Short:</span>
+          <a href="@shortUrl" target="_blank" rel="noopener noreferrer nofollow" class="mono">@shortUrl</a>
+          <button type="button" class="btn btn-ghost btn-xs" data-copy-text="@shortUrl">Copy</button>
         </div>
-
-        <div class="row">
-            <div class="col-md-3 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-primary">@Model.TotalClicks</h3>
-                        <p class="text-muted mb-0">Total Clicks</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-success">@Model.UniqueClicks</h3>
-                        <p class="text-muted mb-0">Unique Clicks</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-info">@Model.ClicksByCountry.Count</h3>
-                        <p class="text-muted mb-0">Countries</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-warning">@Model.RecentClicks.Count</h3>
-                        <p class="text-muted mb-0">Recent Clicks</p>
-                    </div>
-                </div>
-            </div>
+        <div>
+          <span class="text-muted">Target:</span>
+          <a href="@Model.OriginalUrl" target="_blank" rel="noopener noreferrer nofollow" class="mono">@Model.OriginalUrl</a>
         </div>
+      </div>
+    </div>
 
-        @if (Model.ClicksByCountry.Any())
+    <div class="button-row">
+      <div class="range-pills" role="group" aria-label="Timeframe">
+        <a href="/Home/Analytics/@Model.LinkId?days=7" class="range-pill @(selectedDays == 7 ? "is-active" : null)">7D</a>
+        <a href="/Home/Analytics/@Model.LinkId?days=14" class="range-pill @(selectedDays == 14 ? "is-active" : null)">14D</a>
+        <a href="/Home/Analytics/@Model.LinkId?days=30" class="range-pill @(selectedDays == 30 ? "is-active" : null)">30D</a>
+      </div>
+      <a href="/Home/ExportAnalyticsCsv/@Model.LinkId" class="btn btn-secondary btn-sm">Export CSV</a>
+    </div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi-cell">
+      <div class="kpi-label">Total Clicks</div>
+      <div class="kpi-value">@Model.TotalClicks</div>
+      <div class="kpi-note">All-time redirects</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Unique Visitors</div>
+      <div class="kpi-value">@Model.UniqueVisitors</div>
+      <div class="kpi-note">HMAC-deduplicated</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Last 7 Days</div>
+      <div class="kpi-value">@Model.ClicksLast7Days</div>
+      <div class="kpi-note">Recent momentum</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Referrer Domains</div>
+      <div class="kpi-value">@Model.TopReferrersCount</div>
+      <div class="kpi-note">External origins</div>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2 class="section-heading">Clicks over time</h2>
+        <p class="section-sub">Daily redirects in UTC for the last @selectedDays days.</p>
+      </div>
+      <div class="badge-row">
+        @if (!Model.IsActive)
         {
-            <div class="card mb-4">
-                <div class="card-body">
-                    <h5 class="card-title"><i class="bi bi-globe"></i> Clicks by Country</h5>
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Country</th>
-                                    <th>Clicks</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var country in Model.ClicksByCountry)
-                                {
-                                    <tr>
-                                        <td>@country.Country</td>
-                                        <td><span class="badge bg-primary">@country.Count</span></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+          <span class="badge badge-neutral">Paused</span>
         }
-
-        @if (Model.RecentClicks.Any())
+        else if (Model.ExpiresAt.HasValue && Model.ExpiresAt.Value <= DateTime.UtcNow)
         {
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title"><i class="bi bi-clock-history"></i> Recent Clicks</h5>
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Time</th>
-                                    <th>IP Address</th>
-                                    <th>User Agent</th>
-                                    <th>Referer</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var click in Model.RecentClicks)
-                                {
-                                    <tr>
-                                        <td>@click.ClickedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                        <td>@(click.IpAddress ?? "N/A")</td>
-                                        <td>@(click.UserAgent?.Length > 50 ? click.UserAgent.Substring(0, 50) + "..." : click.UserAgent ?? "N/A")</td>
-                                        <td>@(click.Referer ?? "Direct")</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+          <span class="badge badge-danger">Expired</span>
         }
         else
         {
-            <div class="card">
-                <div class="card-body text-center py-5">
-                    <i class="bi bi-graph-down" style="font-size: 3rem; color: #ccc;"></i>
-                    <p class="text-muted mt-3">No clicks recorded yet</p>
-                </div>
-            </div>
+          <span class="badge badge-active">Active</span>
         }
+        @if (Model.IsPasswordProtected)
+        {
+          <span class="badge badge-warning">Passphrase gated</span>
+        }
+      </div>
     </div>
-</div>
+    <div class="sheet-body">
+      <div class="chart-wrap">
+        <svg class="bar-chart" viewBox="0 0 @svgWidth @svgHeight" role="img" aria-label="Daily clicks bar chart over the last @selectedDays days">
+          @for (var step = 0; step <= 4; step++)
+          {
+            var y = padTop + plotHeight - (plotHeight * step / 4.0);
+            var tickValue = (int)Math.Round(maxCount * step / 4.0);
+            <line class="chart-grid-line" x1="@padLeft" y1="@y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)" x2="@(svgWidth - padRight)" y2="@y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)" />
+            @:<text class="chart-axis-text" x="@(padLeft - 8)" y="@((y + 4).ToString("F1", System.Globalization.CultureInfo.InvariantCulture))" text-anchor="end">@tickValue</text>
+          }
 
+          @for (var i = 0; i < chartData.Count; i++)
+          {
+            var item = chartData[i];
+            var barHeight = item.Count > 0 ? Math.Max(4, (double)item.Count / maxCount * plotHeight) : 0;
+            var x = padLeft + i * slotWidth + (slotWidth - barWidth) / 2.0;
+            var y = padTop + plotHeight - barHeight;
+
+            if (barHeight > 0)
+            {
+              <rect class="chart-bar"
+                    x="@x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
+                    y="@y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
+                    width="@barWidth.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
+                    height="@barHeight.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)"
+                    rx="3">
+                <title>@item.Date.ToString("yyyy-MM-dd"): @item.Count click(s)</title>
+              </rect>
+            }
+
+            if (i % labelStep == 0 || i == chartData.Count - 1)
+            {
+              var lx = padLeft + i * slotWidth + slotWidth / 2.0;
+              @:<text class="chart-axis-text" x="@lx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)" y="@(svgHeight - 10)" text-anchor="middle">@item.Date.ToString("MM/dd")</text>
+            }
+          }
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="breakdown-grid">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 class="section-heading">Browsers</h2>
+      </div>
+      <div class="sheet-body">
+        @if (Model.Browsers.Any())
+        {
+          <ul class="breakdown-list">
+            @foreach (var b in Model.Browsers)
+            {
+              <li>
+                <div class="breakdown-row-head">
+                  <span class="breakdown-label">@b.Label</span>
+                  <span class="breakdown-stat">@b.Count (@b.Percentage%)</span>
+                </div>
+                <progress class="meter" max="100" value="@b.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+              </li>
+            }
+          </ul>
+        }
+        else
+        {
+          <p class="text-muted text-small">No browser data recorded yet.</p>
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 class="section-heading">Top Referrers</h2>
+      </div>
+      <div class="sheet-body">
+        @if (Model.Referrers.Any())
+        {
+          <ul class="breakdown-list">
+            @foreach (var r in Model.Referrers)
+            {
+              <li>
+                <div class="breakdown-row-head">
+                  <span class="breakdown-label mono">@r.Label</span>
+                  <span class="breakdown-stat">@r.Count (@r.Percentage%)</span>
+                </div>
+                <progress class="meter" max="100" value="@r.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+              </li>
+            }
+          </ul>
+        }
+        else
+        {
+          <p class="text-muted text-small">No referrers recorded yet.</p>
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 class="section-heading">Devices</h2>
+      </div>
+      <div class="sheet-body">
+        @if (Model.Devices.Any())
+        {
+          <ul class="breakdown-list">
+            @foreach (var d in Model.Devices)
+            {
+              <li>
+                <div class="breakdown-row-head">
+                  <span class="breakdown-label">@d.Label</span>
+                  <span class="breakdown-stat">@d.Count (@d.Percentage%)</span>
+                </div>
+                <progress class="meter" max="100" value="@d.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+              </li>
+            }
+          </ul>
+        }
+        else
+        {
+          <p class="text-muted text-small">No device data recorded yet.</p>
+        }
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2 class="section-heading">Operating Systems</h2>
+      </div>
+      <div class="sheet-body">
+        @if (Model.OperatingSystems.Any())
+        {
+          <ul class="breakdown-list">
+            @foreach (var o in Model.OperatingSystems)
+            {
+              <li>
+                <div class="breakdown-row-head">
+                  <span class="breakdown-label">@o.Label</span>
+                  <span class="breakdown-stat">@o.Count (@o.Percentage%)</span>
+                </div>
+                <progress class="meter" max="100" value="@o.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)"></progress>
+              </li>
+            }
+          </ul>
+        }
+        else
+        {
+          <p class="text-muted text-small">No OS data recorded yet.</p>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2 class="section-heading">Recent Clicks</h2>
+        <p class="section-sub">IPs are anonymized to <code class="mono">/24</code> (IPv4) or <code class="mono">/48</code> (IPv6). Latest 50 events shown.</p>
+      </div>
+    </div>
+    @if (Model.RecentClicks.Any())
+    {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Masked IP</th>
+              <th>Browser</th>
+              <th>OS / Device</th>
+              <th>Referrer Host</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var click in Model.RecentClicks)
+            {
+              <tr>
+                <td class="mono text-small">@click.ClickedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td class="mono text-small">@click.MaskedIp</td>
+                <td>@click.Browser</td>
+                <td>@click.OperatingSystem <span class="text-muted">· @click.DeviceType</span></td>
+                <td class="mono text-small text-muted">@(click.RefererHost ?? "Direct")</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    else
+    {
+      <div class="empty-state">
+        <h3 class="empty-title">No clicks recorded yet</h3>
+        <p class="empty-desc">Share your short URL to start populating privacy-safe click telemetry.</p>
+      </div>
+    }
+  </div>
+</section>

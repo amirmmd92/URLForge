@@ -1,0 +1,15 @@
+@model URLForge.Models.ViewModels.UnavailableLinkViewModel
+@{
+    ViewData["Title"] = Model.ReasonTitle;
+}
+
+<section class="shell section-pad">
+  <div class="narrow-sheet status-sheet">
+    <div class="status-code mono">/r/@Model.ShortCode</div>
+    <h1 class="page-title">@Model.ReasonTitle</h1>
+    <p class="page-lead">@Model.ReasonDetail</p>
+    <div class="button-row">
+      <a href="/" class="btn btn-primary btn-sm">Shorten a URL</a>
+    </div>
+  </div>
+</section>

@@ -1,76 +1,87 @@
-@model Distributed_URL_Shortener_with_Analytics.Controllers.AdminStatsViewModel
+@model URLForge.Models.ViewModels.AdminStatsViewModel
 @{
-    ViewData["Title"] = "Admin Dashboard";
+    ViewData["Title"] = "Admin Overview";
     ViewBag.IsAdmin = true;
 }
 
-<div class="row">
-    <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-body">
-                <h2 class="card-title"><i class="bi bi-shield-check"></i> Admin Dashboard</h2>
-                <p class="text-muted">System overview and statistics</p>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-4 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-primary">@Model.TotalUsers</h3>
-                        <p class="text-muted mb-0">Total Users</p>
-                        <a href="/admin/users" class="btn btn-sm btn-outline-primary mt-2">Manage</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-success">@Model.TotalLinks</h3>
-                        <p class="text-muted mb-0">Total Links</p>
-                        <a href="/admin/links" class="btn btn-sm btn-outline-success mt-2">Manage</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-info">@Model.TotalClicks</h3>
-                        <p class="text-muted mb-0">Total Clicks</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-warning">@Model.ActiveLinks</h3>
-                        <p class="text-muted mb-0">Active Links</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6 mb-4">
-                <div class="card text-center">
-                    <div class="card-body">
-                        <h3 class="text-danger">@Model.LinksWithAnalytics</h3>
-                        <p class="text-muted mb-0">Links with Analytics</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card-body">
-                <h5 class="card-title">Quick Actions</h5>
-                <div class="d-grid gap-2 d-md-block">
-                    <a href="/admin/users" class="btn btn-primary">
-                        <i class="bi bi-people"></i> Manage Users
-                    </a>
-                    <a href="/admin/links" class="btn btn-success">
-                        <i class="bi bi-link-45deg"></i> Manage Links
-                    </a>
-                </div>
-            </div>
-        </div>
+<section class="shell section-pad">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Administration</h1>
+      <p class="page-lead">System health, users, shortened links, and recent security audit events.</p>
     </div>
-</div>
+  </div>
 
+  <nav class="tab-bar" aria-label="Admin sections">
+    <a href="/admin" class="tab-link is-active">Overview</a>
+    <a href="/admin/users" class="tab-link">Users (@Model.TotalUsers)</a>
+    <a href="/admin/links" class="tab-link">Links (@Model.TotalLinks)</a>
+  </nav>
+
+  <div class="kpi-strip">
+    <div class="kpi-cell">
+      <div class="kpi-label">Users</div>
+      <div class="kpi-value">@Model.TotalUsers</div>
+      <div class="kpi-note">@Model.AdminUsers administrator(s)</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Active Links</div>
+      <div class="kpi-value">@Model.ActiveLinks</div>
+      <div class="kpi-note">of @Model.TotalLinks total (@Model.ProtectedLinks locked)</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Recorded Clicks</div>
+      <div class="kpi-value">@Model.TotalClicks</div>
+      <div class="kpi-note">Privacy-masked telemetry</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Active API Keys</div>
+      <div class="kpi-value">@Model.ActiveApiKeys</div>
+      <div class="kpi-note">HMAC-SHA256 hashed</div>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2 class="section-heading">Recent Security Audit Log</h2>
+        <p class="section-sub">Latest 20 authentication, API key, role, and moderation events.</p>
+      </div>
+    </div>
+    @if (Model.RecentAuditLogs.Any())
+    {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Event</th>
+              <th>Actor</th>
+              <th>Subject</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var log in Model.RecentAuditLogs)
+            {
+              <tr>
+                <td class="mono text-small text-muted">@log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td><span class="badge badge-neutral">@log.EventType</span></td>
+                <td class="mono text-small">@(log.ActorUsername ?? "—")</td>
+                <td class="mono text-small">@(log.Subject ?? "—")</td>
+                <td class="text-small text-muted">@(log.Detail ?? "—")</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    else
+    {
+      <div class="empty-state">
+        <h3 class="empty-title">No audit entries yet</h3>
+        <p class="empty-desc">Security events such as logins, lockouts, key rotations, and admin changes appear here automatically.</p>
+      </div>
+    }
+  </div>
+</section>

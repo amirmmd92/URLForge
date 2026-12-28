@@ -1,0 +1,40 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.swp
+
+# Local databases & data protection keys
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+App_Data/
+
+# Secrets & local overrides
+appsettings.Local.json
+appsettings.*.Local.json
+.env
+.env.*
+secrets.json
+
+# Test results & coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
+
+# OS artifacts
+.DS_Store
+Thumbs.db
