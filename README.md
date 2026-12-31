@@ -1,6 +1,6 @@
-# URLForge
+# Cum2 (`cum2.ir`)
 
-A security-hardened ASP.NET Core 9 URL shortener featuring custom slugs, link expiration, passphrase gates, hashed API keys, privacy-first analytics, and an audited admin panel — built with a zero-CDN, zero-inline-script UI.
+A security-hardened ASP.NET Core 10 URL shortener featuring custom slugs, link expiration, passphrase gates, hashed API keys, privacy-first analytics, SEO (`robots.txt`, `sitemap.xml`, Open Graph, JSON-LD), and an audited admin panel — built with a zero-CDN, zero-inline-script UI.
 
 ![URLForge Home](screenshots/home.png)
 
@@ -10,9 +10,13 @@ A security-hardened ASP.NET Core 9 URL shortener featuring custom slugs, link ex
 | --- | --- |
 | ![Dashboard](screenshots/dashboard.png) | ![Analytics](screenshots/analytics.png) |
 
-| API Keys & REST Reference | Admin Overview & Audit Log |
+| API Keys & REST Reference | Email OTP Verification |
 | --- | --- |
-| ![API Keys](screenshots/api.png) | ![Admin Panel](screenshots/admin.png) |
+| ![API Keys](screenshots/api.png) | ![Email OTP](screenshots/otp.png) |
+
+| Admin Overview & Audit Log |
+| --- |
+| ![Admin Panel](screenshots/admin.png) |
 
 > Screenshots were captured from the redesigned UI with synthetic sample data (no live credentials or API keys).
 
@@ -24,7 +28,9 @@ A security-hardened ASP.NET Core 9 URL shortener featuring custom slugs, link ex
 - **Hashed API Keys** — 256-bit random keys (`uf_<prefix>_<secret>`), stored exclusively as HMAC-SHA256 digests with optional expiry and one-time secret reveal.
 - **REST API (`/api/v1`)** — Create, list, inspect analytics, and delete links via `X-API-Key` with sliding-window rate limits.
 - **Admin Panel (`/admin`)** — System overview, searchable users and links management, safe delete/role updates, and recent security audit logs.
-- **Zero-Dependency Frontend** — Bespoke CSS design system, native `<dialog>` modals, accessible keyboard focus states, responsive mobile drawer, and strict CSP compliance (`script-src 'self'`, `style-src 'self'`).
+- **Email OTP Authentication** — Built-in SMTP (STARTTLS, zero third-party API required) for registration email verification, optional per-user 2FA sign-in, and password reset; 6-digit CSPRNG codes stored strictly as `HMAC-SHA256` digests with `60s` resend cooldown, `5/hr` cap, `5` max verify attempts, and `AES-256-GCM` encrypted pending challenge cookies.
+- **Technical SEO** — Canonical URLs, Open Graph (`og-image.png`), Twitter Card, Schema.org `WebApplication` JSON-LD, `site.webmanifest`, `apple-touch-icon.png`, dynamic `/robots.txt` and `/sitemap.xml`, plus `X-Robots-Tag: noindex, nofollow` on private/auth/redirect routes.
+- **Secrets Management** — No real database credentials, SMTP passwords, or master keys are committed to this repository. Copy [appsettings.Production.example.json](appsettings.Production.example.json) to `appsettings.Production.json` (gitignored) on your deployment server or pass environment variables.
 
 ## Security & Cryptography Highlights
 
@@ -41,8 +47,8 @@ See [SECURITY.md](SECURITY.md) for the full threat model and key-management deta
 
 ## Requirements
 
-- [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- SQL Server (LocalDB, SQL Server Express, or full SQL Server)
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- SQL Server (2019+, LocalDB, or SQL Server Express)
 
 ## Quick Start
 
@@ -95,7 +101,7 @@ export Security__AllowFirstUserAutoAdmin=false
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `BaseUrl` | `""` | Canonical HTTPS authority used for generated short URLs (mitigates Host header spoofing). |
+| `BaseUrl` | `https://cum2.ir` | Canonical HTTPS authority used for generated short URLs, canonical tags, `robots.txt`, and `sitemap.xml`. |
 | `Security:EncryptionKeyBase64` | `""` | Required in non-Dev. 32-byte Base64 master key fed into HKDF-SHA256. |
 | `Security:StoreEncryptedIp` | `false` | When `true`, also stores AES-256-GCM encrypted full visitor IPs alongside masked IPs. |
 | `Security:PasswordHashIterations` | `310000` | PBKDF2-HMAC-SHA512 iteration count (`100000`–`2000000`). |

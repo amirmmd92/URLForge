@@ -433,4 +433,104 @@
     policyInput.addEventListener('input', updatePolicy);
     updatePolicy();
   }
+
+  // Segmented 6-digit Email OTP input + smart paste + resend cooldown
+  const otpContainer = document.querySelector('[data-otp-inputs]');
+  const otpHidden = document.getElementById('otpCombinedCode');
+  const otpForm = document.getElementById('otpVerifyForm');
+  const otpClientErr = document.getElementById('otpClientError');
+
+  if (otpContainer && otpHidden) {
+    const slots = Array.from(otpContainer.querySelectorAll('.otp-slot'));
+
+    const syncOtp = () => {
+      const code = slots.map((s) => s.value.replace(/\D/g, '')).join('');
+      otpHidden.value = code;
+      slots.forEach((s) => s.classList.toggle('is-filled', s.value.length === 1));
+      if (otpClientErr && code.length === 6) otpClientErr.hidden = true;
+    };
+
+    const fillFromString = (raw, startIndex = 0) => {
+      const digits = (raw || '').replace(/\D/g, '').slice(0, slots.length);
+      if (!digits) return;
+      for (let i = 0; i < digits.length && startIndex + i < slots.length; i++) {
+        slots[startIndex + i].value = digits[i];
+      }
+      syncOtp();
+      const nextIndex = Math.min(startIndex + digits.length, slots.length - 1);
+      slots[nextIndex].focus();
+      slots[nextIndex].select();
+    };
+
+    slots.forEach((slot, idx) => {
+      slot.addEventListener('input', () => {
+        const cleaned = slot.value.replace(/\D/g, '');
+        if (cleaned.length > 1) {
+          fillFromString(cleaned, idx);
+          return;
+        }
+        slot.value = cleaned;
+        syncOtp();
+        if (cleaned && idx < slots.length - 1) {
+          slots[idx + 1].focus();
+        }
+      });
+
+      slot.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !slot.value && idx > 0) {
+          slots[idx - 1].value = '';
+          syncOtp();
+          slots[idx - 1].focus();
+          e.preventDefault();
+        } else if (e.key === 'ArrowLeft' && idx > 0) {
+          slots[idx - 1].focus();
+          e.preventDefault();
+        } else if (e.key === 'ArrowRight' && idx < slots.length - 1) {
+          slots[idx + 1].focus();
+          e.preventDefault();
+        }
+      });
+
+      slot.addEventListener('paste', (e) => {
+        const pasted = e.clipboardData?.getData('text') || '';
+        if (pasted) {
+          e.preventDefault();
+          fillFromString(pasted, 0);
+        }
+      });
+
+      slot.addEventListener('focus', () => slot.select());
+    });
+
+    if (otpForm) {
+      otpForm.addEventListener('submit', (e) => {
+        syncOtp();
+        if (otpHidden.value.length !== 6) {
+          e.preventDefault();
+          if (otpClientErr) otpClientErr.hidden = false;
+          const firstEmpty = slots.find((s) => !s.value) || slots[0];
+          firstEmpty.focus();
+        }
+      });
+    }
+  }
+
+  const resendBtn = document.getElementById('otpResendBtn');
+  if (resendBtn) {
+    let remaining = parseInt(resendBtn.getAttribute('data-cooldown-seconds') || '0', 10);
+    if (remaining > 0) {
+      const tick = () => {
+        if (remaining <= 0) {
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Resend code';
+          return;
+        }
+        resendBtn.disabled = true;
+        resendBtn.textContent = `Resend in ${remaining}s`;
+        remaining -= 1;
+        window.setTimeout(tick, 1000);
+      };
+      tick();
+    }
+  }
 })();

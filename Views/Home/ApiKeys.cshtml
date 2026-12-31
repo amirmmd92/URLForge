@@ -1,7 +1,7 @@
 @model List<URLForge.Models.ViewModels.ApiKeySummaryViewModel>
 @{
     ViewData["Title"] = "API Keys";
-    var baseUrl = (ViewBag.BaseUrl as string ?? "https://localhost:7078").TrimEnd('/');
+    var baseUrl = (ViewBag.BaseUrl as string ?? "https://cum2.ir").TrimEnd('/');
 }
 
 <section class="shell section-pad">
@@ -142,7 +142,7 @@ X-API-Key: uf_prefix_secret</pre>
   <div class="dialog-panel">
     <h2 id="revealKeyTitle" class="dialog-title">Save your API key now</h2>
     <div class="banner banner-warning">
-      <span>This secret is shown only once. URLForge stores only its HMAC-SHA256 digest and cannot display it again.</span>
+      <span>This secret is shown only once. Cum2 stores only its HMAC-SHA256 digest and cannot display it again.</span>
     </div>
     <div class="secret-box">
       <input type="text" id="revealedApiKeyValue" class="secret-input" readonly aria-label="Newly generated API key" />

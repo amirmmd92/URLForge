@@ -13,6 +13,10 @@ public interface IUserService
     Task<AuthResult> RegisterAsync(string username, string email, string password, string? ipAddress = null);
     Task<AuthResult> LoginAsync(string username, string password, string? ipAddress = null);
     Task<User?> GetUserByIdAsync(int userId);
+    Task<User?> GetUserByEmailAsync(string email);
+    Task<bool> MarkEmailVerifiedAsync(int userId, string? ipAddress = null);
+    Task<bool> SetTwoFactorEnabledAsync(int userId, bool enabled, string? ipAddress = null);
+    Task<(bool Success, string? ErrorMessage)> ResetPasswordAsync(int userId, string newPassword, string? ipAddress = null);
     Task<bool> SetAdminStatusAsync(int targetUserId, bool isAdmin, int actorUserId, string? ipAddress = null);
     Task<(bool Success, string? ErrorMessage)> ChangePasswordAsync(int userId, string currentPassword, string newPassword, string? ipAddress = null);
     Task<bool> RotateSecurityStampAsync(int userId, string? ipAddress = null);
@@ -225,6 +229,80 @@ public sealed class UserService : IUserService
     public async Task<User?> GetUserByIdAsync(int userId)
     {
         return await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+    }
+
+    public async Task<User?> GetUserByEmailAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return null;
+        }
+
+        var normalized = email.Trim().ToUpperInvariant();
+        return await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.NormalizedEmail == normalized);
+    }
+
+    public async Task<bool> MarkEmailVerifiedAsync(int userId, string? ipAddress = null)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return false;
+        }
+
+        user.EmailVerified = true;
+        user.EmailVerifiedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        await _auditLog.LogAsync("user.email_verified", user.Id, user.Username, null, ipAddress);
+        return true;
+    }
+
+    public async Task<bool> SetTwoFactorEnabledAsync(int userId, bool enabled, string? ipAddress = null)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return false;
+        }
+
+        user.TwoFactorEnabled = enabled;
+        await _context.SaveChangesAsync();
+        await _auditLog.LogAsync(
+            enabled ? "auth.2fa.enabled" : "auth.2fa.disabled",
+            user.Id,
+            user.Username,
+            "Email OTP",
+            ipAddress);
+        return true;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> ResetPasswordAsync(int userId, string newPassword, string? ipAddress = null)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
+        {
+            return (false, "Account not found.");
+        }
+
+        var (isValid, error) = _passwordHasher.ValidatePasswordPolicy(user.Username, user.Email, newPassword);
+        if (!isValid)
+        {
+            return (false, error);
+        }
+
+        user.PasswordHash = _passwordHasher.HashPassword(newPassword);
+        user.SecurityStamp = _tokenCrypto.GenerateSecurityStamp();
+        user.FailedLoginAttempts = 0;
+        user.LockoutEndUtc = null;
+        if (!user.EmailVerified)
+        {
+            user.EmailVerified = true;
+            user.EmailVerifiedAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+        await _auditLog.LogAsync("auth.password_reset.success", user.Id, user.Username, "Verified via Email OTP", ipAddress);
+        return (true, null);
     }
 
     public async Task<bool> SetAdminStatusAsync(int targetUserId, bool isAdmin, int actorUserId, string? ipAddress = null)

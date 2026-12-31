@@ -1,5 +1,6 @@
 @{
     ViewData["Title"] = "Sign in";
+    ViewData["MetaRobots"] = "noindex, nofollow";
 }
 
 <section class="shell section-pad">
@@ -9,7 +10,7 @@
         <span class="eyebrow-dot" aria-hidden="true"></span>
         <span>Account Access</span>
       </div>
-      <h1 class="page-title">Sign in to URLForge</h1>
+      <h1 class="page-title">Sign in to Cum2</h1>
       <p class="page-lead">Access your links, privacy-first analytics, and API keys.</p>
 
       @if (ViewBag.Error is string error && !string.IsNullOrWhiteSpace(error))
@@ -36,7 +37,10 @@
         </div>
 
         <div class="field-group">
-          <label for="password" class="field-label">Password</label>
+          <div class="label-row">
+            <label for="password" class="field-label">Password</label>
+            <a href="/Account/ForgotPassword" class="label-action">Forgot password?</a>
+          </div>
           <div class="password-wrap">
             <input type="password"
                    id="password"

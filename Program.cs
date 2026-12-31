@@ -30,6 +30,8 @@ public class Program
         builder.Services.Configure<SecurityOptions>(securitySection);
         var securityOptions = securitySection.Get<SecurityOptions>() ?? new SecurityOptions();
 
+        builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
+
         builder.Services.AddControllersWithViews(options =>
         {
             // Enforce CSRF anti-forgery validation globally on MVC controllers.
@@ -40,7 +42,7 @@ public class Program
         builder.Services.AddAntiforgery(options =>
         {
             options.HeaderName = "RequestVerificationToken";
-            options.Cookie.Name = builder.Environment.IsDevelopment() ? ".URLForge.Csrf" : "__Host-URLForge.Csrf";
+            options.Cookie.Name = builder.Environment.IsDevelopment() ? ".Cum2.Csrf" : "__Host-Cum2.Csrf";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -58,7 +60,7 @@ public class Program
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
             {
-                options.Cookie.Name = builder.Environment.IsDevelopment() ? ".URLForge.Auth" : "__Host-URLForge.Auth";
+                options.Cookie.Name = builder.Environment.IsDevelopment() ? ".Cum2.Auth" : "__Host-Cum2.Auth";
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.Path = "/";
@@ -182,6 +184,26 @@ public class Program
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0
                     }));
+
+            options.AddPolicy("otp-send", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy("otp-verify", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
         });
 
         builder.Services.AddHsts(options =>
@@ -211,6 +233,8 @@ public class Program
         builder.Services.AddScoped<IUrlShortenerService, UrlShortenerService>();
         builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
         builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
+        builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+        builder.Services.AddScoped<IOtpService, OtpService>();
 
         builder.Logging.ClearProviders();
         builder.Logging.AddConsole();

@@ -1,11 +1,26 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var csrfTokens = Antiforgery.GetAndStoreTokens(Context);
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
     var isAdmin = (ViewBag.IsAdmin as bool?) ?? User.IsInRole("Admin");
     var currentPath = Context.Request.Path.Value ?? "/";
+
     var pageTitle = ViewData["Title"] as string;
-    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? "URLForge" : $"{pageTitle} · URLForge";
+    var isHomePage = string.Equals(currentPath, "/", StringComparison.OrdinalIgnoreCase);
+    var fullTitle = ViewData["FullTitle"] as string
+        ?? (isHomePage
+            ? "Cum2 — Secure URL Shortener & Link Analytics"
+            : string.IsNullOrWhiteSpace(pageTitle) ? "Cum2" : $"{pageTitle} · Cum2");
+
+    var metaDescription = ViewData["MetaDescription"] as string
+        ?? "Cum2 (cum2.ir) is a fast, security-hardened URL shortener with custom slugs, link expiration, passphrase gates, hashed API keys, and privacy-first analytics.";
+
+    var metaRobots = ViewData["MetaRobots"] as string ?? "noindex, nofollow";
+    var baseUrl = URLForge.Security.UrlSafetyValidator.ResolveSafeBaseUrl(Configuration, Context.Request).TrimEnd('/');
+    var canonicalPath = currentPath == "/" ? "/" : currentPath.TrimEnd('/');
+    var canonicalUrl = ViewData["CanonicalUrl"] as string ?? $"{baseUrl}{canonicalPath}";
+    var ogImageUrl = $"{baseUrl}/og-image.png";
 
     string NavClass(string prefix, bool exact = false)
     {
@@ -22,23 +37,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="request-verification-token" content="@csrfTokens.RequestToken" />
   <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#0f6a4a" />
   <title>@fullTitle</title>
+  <meta name="description" content="@metaDescription" />
+  <meta name="robots" content="@metaRobots" />
+  <meta name="author" content="Cum2" />
+  <link rel="canonical" href="@canonicalUrl" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Cum2" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="@fullTitle" />
+  <meta property="og:description" content="@metaDescription" />
+  <meta property="og:url" content="@canonicalUrl" />
+  <meta property="og:image" content="@ogImageUrl" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Cum2 — Secure URL shortener at cum2.ir" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="@fullTitle" />
+  <meta name="twitter:description" content="@metaDescription" />
+  <meta name="twitter:image" content="@ogImageUrl" />
+
   <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+  <link rel="apple-touch-icon" sizes="180x180" href="~/apple-touch-icon.png" asp-append-version="true" />
+  <link rel="manifest" href="~/site.webmanifest" asp-append-version="true" />
   <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+  @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="/" aria-label="URLForge home">
+      <a class="brand" href="/" aria-label="Cum2 home">
         <svg class="brand-mark" width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
           <rect width="32" height="32" rx="7" fill="#141413"/>
           <path d="M13.5 19.5L18.5 12.5" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
           <path d="M11 21H8.5C6.567 21 5 19.433 5 17.5C5 15.567 6.567 14 8.5 14H11" stroke="#F6F6F4" stroke-width="2.2" stroke-linecap="round"/>
           <path d="M21 11H23.5C25.433 11 27 12.567 27 14.5C27 16.433 25.433 18 23.5 18H21" stroke="#F6F6F4" stroke-width="2.2" stroke-linecap="round"/>
         </svg>
-        <span class="brand-name">URLForge</span>
+        <span class="brand-name">Cum2</span>
       </a>
 
       <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav" aria-label="Toggle navigation menu">
@@ -99,14 +140,14 @@
   <footer class="site-footer">
     <div class="shell footer-inner">
       <div class="footer-meta">
-        <span class="brand-name-muted">URLForge</span>
+        <span class="brand-name-muted">Cum2</span>
         <span class="footer-sep" aria-hidden="true">/</span>
-        <span>Security-hardened ASP.NET Core 9 URL shortener</span>
+        <span>Security-hardened URL shortener</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/amirmmd92/URLForge" target="_blank" rel="noopener noreferrer">Source</a>
+        <a href="https://cum2.ir">cum2.ir</a>
         <span class="footer-sep" aria-hidden="true">·</span>
-        <span>&copy; @DateTime.UtcNow.Year amirmmd92</span>
+        <span>&copy; @DateTime.UtcNow.Year Cum2</span>
       </div>
     </div>
   </footer>

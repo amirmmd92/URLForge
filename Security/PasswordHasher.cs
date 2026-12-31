@@ -31,7 +31,7 @@ public sealed class PasswordHasher : IPasswordHasher
     {
         "password123", "password1234", "password123!", "qwerty1234", "qwerty12345",
         "1234567890", "12345678901", "admin12345", "letmein123", "welcome123",
-        "iloveyou123", "abc1234567", "changeme123", "urlforge123"
+        "iloveyou123", "abc1234567", "changeme123", "cum2pass123", "urlforge123"
     };
 
     private readonly int _iterations;
@@ -40,7 +40,7 @@ public sealed class PasswordHasher : IPasswordHasher
     public PasswordHasher(IOptions<SecurityOptions> options)
     {
         _iterations = Math.Clamp(options.Value.PasswordHashIterations, MinAllowedIterations, MaxAllowedIterations);
-        _dummyHash = HashPassword("urlforge-timing-equalization-placeholder");
+        _dummyHash = HashPassword("cum2-timing-equalization-placeholder");
     }
 
     public static PasswordHasher CreateWithIterations(int iterations) =>

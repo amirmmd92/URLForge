@@ -23,11 +23,15 @@ publish/
 App_Data/
 
 # Secrets & local overrides
+appsettings.Production.json
 appsettings.Local.json
 appsettings.*.Local.json
 .env
 .env.*
 secrets.json
+*.key
+*.pfx
+*.pem
 
 # Test results & coverage
 TestResults/

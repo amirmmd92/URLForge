@@ -29,6 +29,7 @@ public sealed class SecurityHeadersMiddleware
                 "style-src 'self'; " +
                 "img-src 'self' data:; " +
                 "font-src 'self'; " +
+                "manifest-src 'self'; " +
                 "connect-src 'self'; " +
                 "form-action 'self'; " +
                 "base-uri 'self'; " +
@@ -49,12 +50,14 @@ public sealed class SecurityHeadersMiddleware
             headers["Cross-Origin-Opener-Policy"] = "same-origin";
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
 
-            // Prevent sensitive authenticated or credential pages from lingering in shared browser caches.
+            // Prevent sensitive authenticated or credential pages from lingering in shared browser caches
+            // and instruct search engines not to index private or redirect endpoints.
             var path = context.Request.Path.Value ?? string.Empty;
             if (IsSensitivePath(path))
             {
                 headers["Cache-Control"] = "no-store, max-age=0";
                 headers["Pragma"] = "no-cache";
+                headers["X-Robots-Tag"] = "noindex, nofollow";
             }
 
             return Task.CompletedTask;

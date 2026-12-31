@@ -175,3 +175,18 @@ public sealed class ErrorViewModel
 }
 
 public sealed record AuthResult(bool Success, User? User, string? ErrorMessage, bool IsLockedOut = false);
+
+public sealed class VerifyOtpViewModel
+{
+    public string Purpose { get; init; } = string.Empty;
+    public string MaskedEmail { get; init; } = string.Empty;
+    public string Heading { get; init; } = "Enter verification code";
+    public string Subheading { get; init; } = "We sent a 6-digit code to your email address.";
+    public string SubmitLabel { get; init; } = "Verify code";
+    public string PostAction { get; init; } = "/Account/VerifyOtp";
+    public int ExpiryMinutes { get; init; } = 10;
+    public int CooldownSecondsRemaining { get; init; }
+    public string? ErrorMessage { get; init; }
+    public string? StatusMessage { get; init; }
+    public bool RequireNewPassword { get; init; }
+}

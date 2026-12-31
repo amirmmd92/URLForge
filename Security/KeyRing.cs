@@ -11,6 +11,7 @@ public interface IKeyRing
     byte[] EncryptionKey { get; }
     byte[] ApiKeyPepper { get; }
     byte[] VisitorHashPepper { get; }
+    byte[] OtpPepper { get; }
 }
 
 /// <summary>
@@ -21,11 +22,12 @@ public interface IKeyRing
 public sealed class KeyRing : IKeyRing
 {
     private const int KeySizeBytes = 32;
-    private static readonly byte[] HkdfSalt = Encoding.UTF8.GetBytes("URLForge.KeyRing.Salt.v1");
+    private static readonly byte[] HkdfSalt = Encoding.UTF8.GetBytes("Cum2.KeyRing.Salt.v1");
 
     public byte[] EncryptionKey { get; }
     public byte[] ApiKeyPepper { get; }
     public byte[] VisitorHashPepper { get; }
+    public byte[] OtpPepper { get; }
 
     public KeyRing(
         IOptions<SecurityOptions> options,
@@ -42,25 +44,32 @@ public sealed class KeyRing : IKeyRing
                 masterKey,
                 KeySizeBytes,
                 HkdfSalt,
-                Encoding.UTF8.GetBytes("URLForge/AES-256-GCM/FieldEncryption/v1"));
+                Encoding.UTF8.GetBytes("Cum2/AES-256-GCM/FieldEncryption/v1"));
 
             ApiKeyPepper = !string.IsNullOrWhiteSpace(cfg.ApiKeyPepper)
-                ? DeriveFromSecret(cfg.ApiKeyPepper, "URLForge/HMAC-SHA256/ApiKeyPepper/v1")
+                ? DeriveFromSecret(cfg.ApiKeyPepper, "Cum2/HMAC-SHA256/ApiKeyPepper/v1")
                 : HKDF.DeriveKey(
                     HashAlgorithmName.SHA256,
                     masterKey,
                     KeySizeBytes,
                     HkdfSalt,
-                    Encoding.UTF8.GetBytes("URLForge/HMAC-SHA256/ApiKeyPepper/v1"));
+                    Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/ApiKeyPepper/v1"));
 
             VisitorHashPepper = !string.IsNullOrWhiteSpace(cfg.VisitorHashPepper)
-                ? DeriveFromSecret(cfg.VisitorHashPepper, "URLForge/HMAC-SHA256/VisitorHash/v1")
+                ? DeriveFromSecret(cfg.VisitorHashPepper, "Cum2/HMAC-SHA256/VisitorHash/v1")
                 : HKDF.DeriveKey(
                     HashAlgorithmName.SHA256,
                     masterKey,
                     KeySizeBytes,
                     HkdfSalt,
-                    Encoding.UTF8.GetBytes("URLForge/HMAC-SHA256/VisitorHash/v1"));
+                    Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/VisitorHash/v1"));
+
+            OtpPepper = HKDF.DeriveKey(
+                HashAlgorithmName.SHA256,
+                masterKey,
+                KeySizeBytes,
+                HkdfSalt,
+                Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/EmailOtp/v1"));
         }
         finally
         {
@@ -83,21 +92,28 @@ public sealed class KeyRing : IKeyRing
             masterKey,
             KeySizeBytes,
             HkdfSalt,
-            Encoding.UTF8.GetBytes("URLForge/AES-256-GCM/FieldEncryption/v1"));
+            Encoding.UTF8.GetBytes("Cum2/AES-256-GCM/FieldEncryption/v1"));
 
         ApiKeyPepper = HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             masterKey,
             KeySizeBytes,
             HkdfSalt,
-            Encoding.UTF8.GetBytes("URLForge/HMAC-SHA256/ApiKeyPepper/v1"));
+            Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/ApiKeyPepper/v1"));
 
         VisitorHashPepper = HKDF.DeriveKey(
             HashAlgorithmName.SHA256,
             masterKey,
             KeySizeBytes,
             HkdfSalt,
-            Encoding.UTF8.GetBytes("URLForge/HMAC-SHA256/VisitorHash/v1"));
+            Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/VisitorHash/v1"));
+
+        OtpPepper = HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            masterKey,
+            KeySizeBytes,
+            HkdfSalt,
+            Encoding.UTF8.GetBytes("Cum2/HMAC-SHA256/EmailOtp/v1"));
     }
 
     public static KeyRing FromMasterKey(byte[] masterKey) => new(masterKey);

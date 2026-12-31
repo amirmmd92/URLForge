@@ -87,6 +87,32 @@
               <dd class="kv-val">@Model.Email</dd>
             </div>
             <div class="kv-row">
+              <dt class="kv-key">Email status</dt>
+              <dd class="kv-val">
+                @if (Model.EmailVerified)
+                {
+                  <span class="badge badge-active">Verified</span>
+                }
+                else
+                {
+                  <span class="badge badge-warning">Pending</span>
+                }
+              </dd>
+            </div>
+            <div class="kv-row">
+              <dt class="kv-key">Email 2FA</dt>
+              <dd class="kv-val">
+                @if (Model.TwoFactorEnabled)
+                {
+                  <span class="badge badge-active">Enabled</span>
+                }
+                else
+                {
+                  <span class="badge badge-neutral">Off</span>
+                }
+              </dd>
+            </div>
+            <div class="kv-row">
               <dt class="kv-key">Role</dt>
               <dd class="kv-val">
                 @if (Model.IsAdmin)
@@ -108,6 +134,22 @@
               <dd class="kv-val mono">@(Model.LastLoginAt.HasValue ? $"{Model.LastLoginAt.Value:yyyy-MM-dd HH:mm} UTC" : "—")</dd>
             </div>
           </dl>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 class="section-heading">Email OTP Two-Step Verification</h2>
+        </div>
+        <div class="sheet-body">
+          <p class="text-small text-muted">Require a single-use 6-digit code sent to <span class="mono">@URLForge.Services.OtpService.MaskEmail(Model.Email)</span> after every password sign-in.</p>
+          <form asp-controller="Account" asp-action="ToggleTwoFactor" method="post" class="mt-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="enable" value="@(Model.TwoFactorEnabled ? "false" : "true")" />
+            <button type="submit" class="btn @(Model.TwoFactorEnabled ? "btn-secondary" : "btn-accent") btn-sm">
+              @(Model.TwoFactorEnabled ? "Disable email 2FA" : "Enable email 2FA")
+            </button>
+          </form>
         </div>
       </div>
 

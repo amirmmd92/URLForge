@@ -161,7 +161,7 @@ public class HomeController : Controller
         }
 
         var bytes = Encoding.UTF8.GetBytes(csv);
-        return File(bytes, "text/csv; charset=utf-8", $"urlforge-link-{id}-analytics.csv");
+        return File(bytes, "text/csv; charset=utf-8", $"cum2-link-{id}-analytics.csv");
     }
 
     [Authorize]

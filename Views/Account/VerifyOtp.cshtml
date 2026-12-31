@@ -1,0 +1,158 @@
+@model URLForge.Models.ViewModels.VerifyOtpViewModel
+@{
+    ViewData["Title"] = Model.Heading;
+    ViewData["MetaRobots"] = "noindex, nofollow";
+    var badgeText = Model.Purpose switch
+    {
+        URLForge.Models.OtpPurposes.Login2Fa => "Two-Step Auth",
+        URLForge.Models.OtpPurposes.ResetPassword => "Password Recovery",
+        _ => "Email Verification"
+    };
+}
+
+<section class="shell section-pad">
+  <div class="auth-grid">
+    <div class="auth-sheet">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>@badgeText</span>
+      </div>
+
+      <h1 class="page-title">@Model.Heading</h1>
+      <p class="page-lead">@Model.Subheading</p>
+
+      <div class="otp-recipient">
+        <span class="otp-recipient-label">Sent to</span>
+        <span class="mono otp-recipient-email">@Model.MaskedEmail</span>
+      </div>
+
+      @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+      {
+        <div class="banner banner-success mt-2" role="status">
+          <span>@Model.StatusMessage</span>
+        </div>
+      }
+
+      @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+      {
+        <div class="banner banner-danger mt-2" role="alert">
+          <span>@Model.ErrorMessage</span>
+        </div>
+      }
+
+      <form action="@Model.PostAction" method="post" class="auth-form" id="otpVerifyForm" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="code" id="otpCombinedCode" value="" />
+
+        <div class="field-group">
+          <label for="otp-digit-0" class="field-label">6-digit verification code</label>
+          <div class="otp-grid" data-otp-inputs role="group" aria-label="6-digit verification code">
+            <input type="text" id="otp-digit-0" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1 of 6" autofocus />
+            <input type="text" id="otp-digit-1" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit 2 of 6" />
+            <input type="text" id="otp-digit-2" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit 3 of 6" />
+            <span class="otp-divider" aria-hidden="true">–</span>
+            <input type="text" id="otp-digit-3" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit 4 of 6" />
+            <input type="text" id="otp-digit-4" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit 5 of 6" />
+            <input type="text" id="otp-digit-5" class="otp-slot" inputmode="numeric" pattern="[0-9]" maxlength="1" autocomplete="off" aria-label="Digit 6 of 6" />
+          </div>
+          <span class="field-hint">Tip: paste the full 6-digit code directly into any box. Expires in @Model.ExpiryMinutes minutes.</span>
+          <span id="otpClientError" class="field-error" hidden>Enter all 6 numeric digits.</span>
+        </div>
+
+        @if (Model.RequireNewPassword)
+        {
+          <div class="field-group">
+            <label for="newPassword" class="field-label">New password</label>
+            <div class="password-wrap">
+              <input type="password"
+                     id="newPassword"
+                     name="newPassword"
+                     class="input"
+                     minlength="10"
+                     maxlength="128"
+                     autocomplete="new-password"
+                     data-password-policy
+                     required />
+              <button type="button" class="password-toggle" data-toggle-password="newPassword" aria-label="Show password">Show</button>
+            </div>
+            <ul class="policy-list" aria-live="polite">
+              <li id="rule-length" class="policy-item">At least 10 characters (max 128)</li>
+              <li id="rule-classes" class="policy-item">3 of 4 character classes or 16+ char passphrase</li>
+            </ul>
+          </div>
+
+          <div class="field-group">
+            <label for="confirmPassword" class="field-label">Confirm new password</label>
+            <div class="password-wrap">
+              <input type="password"
+                     id="confirmPassword"
+                     name="confirmPassword"
+                     class="input"
+                     minlength="10"
+                     maxlength="128"
+                     autocomplete="new-password"
+                     required />
+              <button type="button" class="password-toggle" data-toggle-password="confirmPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+        }
+
+        <button type="submit" class="btn btn-primary btn-full" id="otpSubmitBtn">@Model.SubmitLabel</button>
+      </form>
+
+      <div class="otp-resend-row">
+        <span class="text-small text-muted">Didn't receive an email? Check spam or resend.</span>
+        <form asp-controller="Account" asp-action="ResendOtp" method="post" class="inline-form">
+          @Html.AntiForgeryToken()
+          <button type="submit"
+                  class="btn btn-secondary btn-sm"
+                  id="otpResendBtn"
+                  data-cooldown-seconds="@Model.CooldownSecondsRemaining"
+                  @(Model.CooldownSecondsRemaining > 0 ? "disabled" : null)>
+            @(Model.CooldownSecondsRemaining > 0 ? $"Resend in {Model.CooldownSecondsRemaining}s" : "Resend code")
+          </button>
+        </form>
+      </div>
+
+      <div class="auth-footer">
+        <a href="/Account/Login">← Back to sign in</a>
+      </div>
+    </div>
+
+    <aside class="auth-aside">
+      <div class="spec-ledger">
+        <div class="spec-ledger-head">
+          <span>OTP Protections</span>
+          <span class="spec-status">Enforced</span>
+        </div>
+        <ul class="spec-list">
+          <li class="spec-item">
+            <span class="spec-name">Code entropy</span>
+            <span class="spec-val">CSPRNG</span>
+            <span class="spec-desc">Uniform 6-digit codes generated with <code class="mono">RandomNumberGenerator</code>.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Digest storage</span>
+            <span class="spec-val">HMAC-SHA256</span>
+            <span class="spec-desc">Codes are never stored in plaintext and are bound to user ID and purpose.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Brute-force cap</span>
+            <span class="spec-val">5 tries</span>
+            <span class="spec-desc">After 5 failed guesses, the active code is immediately invalidated.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Send throttling</span>
+            <span class="spec-val">60s · 5/hr</span>
+            <span class="spec-desc">Per-account resend cooldown, hourly cap, and IP-based rate limiting.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Challenge cookie</span>
+            <span class="spec-val">AES-256-GCM</span>
+            <span class="spec-desc">Pending verification state is encrypted, HttpOnly, and tamper-proof.</span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>

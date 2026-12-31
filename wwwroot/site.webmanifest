@@ -1,0 +1,21 @@
+{
+  "name": "Cum2",
+  "short_name": "Cum2",
+  "description": "Fast, security-hardened URL shortener at cum2.ir",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f4",
+  "theme_color": "#0f6a4a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

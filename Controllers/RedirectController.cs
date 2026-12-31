@@ -84,7 +84,7 @@ public class RedirectController : Controller
             {
                 ShortCode = shortCode ?? string.Empty,
                 ReasonTitle = "Link not found",
-                ReasonDetail = "This short code does not match any URLForge link."
+                ReasonDetail = "This short code does not match any Cum2 link."
             }));
         }
 
@@ -96,7 +96,7 @@ public class RedirectController : Controller
             {
                 ShortCode = shortCode,
                 ReasonTitle = "Link not found",
-                ReasonDetail = "This short code does not match any active URLForge link."
+                ReasonDetail = "This short code does not match any active Cum2 link."
             }));
         }
 

@@ -1588,6 +1588,107 @@ a:hover {
   word-break: break-word;
 }
 
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.label-action {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Email OTP Verification UI */
+.otp-recipient {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.35rem 0.7rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+
+.otp-recipient-label {
+  color: var(--ink-muted);
+}
+
+.otp-recipient-email {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.otp-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.42rem;
+  margin-top: 0.15rem;
+}
+
+.otp-slot {
+  width: 100%;
+  min-width: 0;
+  height: 58px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.14s var(--ease), box-shadow 0.14s var(--ease), background-color 0.14s var(--ease);
+}
+
+.otp-slot:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.otp-slot.is-filled {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent-hover);
+}
+
+.otp-divider {
+  font-family: var(--font-mono);
+  color: var(--border-strong);
+  font-weight: 600;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.otp-resend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 460px) {
+  .otp-grid {
+    gap: 0.28rem;
+  }
+
+  .otp-slot {
+    height: 48px;
+    font-size: 1.25rem;
+  }
+}
+
 /* Toasts */
 .toast-region {
   position: fixed;

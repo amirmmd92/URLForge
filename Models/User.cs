@@ -38,6 +38,12 @@ public class User
 
     public bool IsAdmin { get; set; }
 
+    public bool EmailVerified { get; set; }
+
+    public DateTime? EmailVerifiedAt { get; set; }
+
+    public bool TwoFactorEnabled { get; set; }
+
     public int FailedLoginAttempts { get; set; }
 
     public DateTime? LockoutEndUtc { get; set; }

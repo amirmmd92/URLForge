@@ -1,5 +1,6 @@
 @{
     ViewData["Title"] = "Create account";
+    ViewData["MetaRobots"] = "noindex, nofollow";
 }
 
 <section class="shell section-pad">
@@ -107,6 +108,11 @@
             <span class="spec-name">Credential storage</span>
             <span class="spec-val">310k</span>
             <span class="spec-desc">Passwords are hashed via PBKDF2-HMAC-SHA512 with unique CSPRNG salts.</span>
+          </li>
+          <li class="spec-item">
+            <span class="spec-name">Email OTP verification</span>
+            <span class="spec-val">6-digit</span>
+            <span class="spec-desc">New accounts confirm ownership via a single-use HMAC-hashed code sent from info@cum2.ir.</span>
           </li>
         </ul>
       </div>

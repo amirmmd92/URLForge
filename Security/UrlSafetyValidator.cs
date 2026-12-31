@@ -18,7 +18,7 @@ public static partial class UrlSafetyValidator
         "dashboard", "analytics", "apikeys", "api-keys", "security", "settings", "profile",
         "error", "static", "css", "js", "img", "images", "assets", "lib", "fonts", "r",
         "health", "healthz", "ready", "readyz", "metrics", "swagger", "openapi", "robots",
-        "sitemap", "favicon", "well-known"
+        "sitemap", "favicon", "well-known", "robots.txt", "sitemap.xml", "og-image", "manifest", "site.webmanifest"
     };
 
     [GeneratedRegex(@"^[a-zA-Z0-9]([a-zA-Z0-9_-]*[a-zA-Z0-9])?$", RegexOptions.CultureInvariant)]
